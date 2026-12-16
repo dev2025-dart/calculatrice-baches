@@ -8,7 +8,7 @@ Le numéro de version suit Semantic Versioning (`MAJEUR.MINEUR.CORRECTIF`) et do
 
 - `src-tauri/Cargo.toml` (`package.version`)
 - `src-tauri/tauri.conf.json` (`version`)
-- `src/index.html` (`DESKTOP_APP_VERSION`, et `APP_VERSION` lorsque la mise à jour est activée)
+- `src/index.html` (`DESKTOP_APP_VERSION`, aligné sur `2.2.0` ; le noyau `core-script` conserve `APP_VERSION` interne pour les enveloppes `bachecalc-backup` v1)
 - Le tag Git de publication : `v<MAJEUR>.<MINEUR>.<CORRECTIF>` (exemple : `v2.2.0`)
 
 Règle de préservation :

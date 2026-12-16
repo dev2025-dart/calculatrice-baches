@@ -21,6 +21,30 @@ pub struct InstanceLock {
     _file: File,
 }
 
+/// État géré permettant de libérer explicitement le verrou avant qu'une mise à
+/// jour NSIS ne remplace l'exécutable et ne relance l'application.
+pub struct InstanceLockState(Mutex<Option<InstanceLock>>);
+
+impl InstanceLockState {
+    pub fn new(lock: InstanceLock) -> Self {
+        Self(Mutex::new(Some(lock)))
+    }
+
+    pub fn release(&self) {
+        if let Ok(mut guard) = self.0.lock() {
+            drop(guard.take());
+        }
+    }
+
+    pub fn restore(&self, app: &AppHandle) {
+        if let Ok(mut guard) = self.0.lock() {
+            if guard.is_none() {
+                *guard = acquire_instance_lock(app).ok();
+            }
+        }
+    }
+}
+
 const INSTANCE_LOCK_FILE: &str = ".bachecalc.lock";
 
 /// Taille maximale d'une sauvegarde importée ou d'un état local (25 Mo).

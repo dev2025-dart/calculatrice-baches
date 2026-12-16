@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Calculatrice Bâches",
   "mainBinaryName": "bachecalc",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "identifier": "com.bachecalc.app",
   "build": {
     "frontendDist": "../src"
@@ -42,6 +42,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": [
       "nsis"
     ],
@@ -53,5 +54,17 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENGODRDQUVGMEFFMTFCMTEKUldRUkcrRUs3OHFFenlXazl2RS9pUlRqYVQvUGY0elRUZ25UNWdlYjhRR1JxNTM5cEFOcXEwd3cK",
+      "endpoints": [
+        "https://github.com/dev2025-dart/calculatrice-baches/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

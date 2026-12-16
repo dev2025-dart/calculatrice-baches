@@ -3,6 +3,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 mod storage;
 mod transfer;
+mod updater;
 
 fn is_allowed_app_url(url: &Url) -> bool {
     if url.scheme() == "tauri" {
@@ -13,23 +14,21 @@ fn is_allowed_app_url(url: &Url) -> bool {
 
 fn guard_plugin() -> tauri::plugin::TauriPlugin<Wry> {
     PluginBuilder::new("bachecalc-guard")
-        .setup(|app, _api| {
-            match storage::acquire_instance_lock(app) {
-                Ok(lock) => {
-                    app.manage(lock);
-                    Ok(())
-                }
-                Err(msg) => {
-                    app.dialog()
-                        .message(format!(
-                            "{}\n\nFermez la fenêtre existante avant d'en ouvrir une autre pour protéger vos données.",
-                            msg
-                        ))
-                        .title("Calculatrice Bâches")
-                        .kind(MessageDialogKind::Warning)
-                        .blocking_show();
-                    std::process::exit(2);
-                }
+        .setup(|app, _api| match storage::acquire_instance_lock(app) {
+            Ok(lock) => {
+                app.manage(storage::InstanceLockState::new(lock));
+                Ok(())
+            }
+            Err(msg) => {
+                app.dialog()
+                    .message(format!(
+                        "{}\n\nFermez la fenêtre existante avant d'en ouvrir une autre pour protéger vos données.",
+                        msg
+                    ))
+                    .title("Calculatrice Bâches")
+                    .kind(MessageDialogKind::Warning)
+                    .blocking_show();
+                std::process::exit(2);
             }
         })
         .on_navigation(|_webview, url| is_allowed_app_url(url))
@@ -40,6 +39,7 @@ fn guard_plugin() -> tauri::plugin::TauriPlugin<Wry> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(guard_plugin())
         .invoke_handler(tauri::generate_handler![
             storage::storage_load,
@@ -47,6 +47,8 @@ pub fn run() {
             storage::storage_backup_before_restore,
             transfer::export_file,
             transfer::pick_backup_file,
+            updater::updater_check,
+            updater::updater_install,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Calculatrice Bâches");

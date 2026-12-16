@@ -2,7 +2,7 @@
 
 Application Windows de bureau (Tauri v2 + Rust + interface HTML autonome) pour le calcul de surfaces/tarifs de bâches, l'archivage de devis, les rapports mensuels et l'export PDF **100 % hors ligne**.
 
-Version actuelle : **2.1.1** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS).
+Version actuelle : **2.2.0** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
 
 ## 1. Principes de fonctionnement et protection des données
 
@@ -40,12 +40,13 @@ tauri-v2/
     bache-updater.test.js           Tests Node du mécanisme de mise à jour (simulations)
     check-publish-safety.js         Vérification locale avant publication GitHub
   src/
-    index.html                      Interface HTML/CSS/JS autonome avec adaptateur Tauri
+    index.html                      Interface HTML/CSS/JS autonome avec adaptateur Tauri et dialogue de mise à jour
     bache-storage-adapter.js        Copie servie dans frontendDist
+    bache-updater.js                Coordinateur de mise à jour Tauri Updater v2
   src-tauri/
-    Cargo.toml / Cargo.lock         Dépendances Rust (tauri 2.13.1, tauri-plugin-dialog 2.9.0, serde 1.0.230)
-    tauri.conf.json                 Configuration fenêtre, CSP stricte, bundle NSIS
-    tauri.updater.example.json      Modèle de configuration pour activer Tauri Updater v2
+    Cargo.toml / Cargo.lock         Dépendances Rust (tauri 2.13.1, tauri-plugin-dialog 2.9.0, tauri-plugin-updater 2.14.1, serde 1.0.230)
+    tauri.conf.json                 Configuration fenêtre, CSP stricte, bundle NSIS, updater Minisign
+    tauri.updater.example.json      Modèle documentaire de référence pour Tauri Updater v2
     capabilities/default.json       Permissions minimales de la fenêtre main
     icons/                          Icônes Windows (.ico, .png)
     src/
@@ -53,6 +54,7 @@ tauri-v2/
       lib.rs                        Enregistrement des commandes, verrou d'instance, garde navigation
       storage.rs                    Stockage atomique, lecture bornée, verrou OS, tests unitaires
       transfer.rs                   Export/import via dialogues natifs et assainissement des noms
+      updater.rs                    Commandes `updater_check` / `updater_install` (HTTPS + Minisign)
 ```
 
 ## 4. Commandes de vérification et de compilation
@@ -84,4 +86,4 @@ node prototype/check-publish-safety.js
 ## 6. Sécurité et mises à jour futures
 
 - CSP stricte (`default-src 'self'`, `script-src 'self'`, `connect-src 'self' ipc: http://ipc.localhost`, `object-src 'none'`, `frame-src 'none'`), `dragDropEnabled: false`, blocage Rust de navigation externe (`on_navigation`).
-- Les mises à jour automatiques via GitHub Releases sont volontairement désactivées en `2.1.1` jusqu'à la création du dépôt GitHub et la génération de la paire de clés Minisign. Voir [ARCHITECTURE_MISES_A_JOUR.md](ARCHITECTURE_MISES_A_JOUR.md) et [RELEASE_PROCEDURE.md](RELEASE_PROCEDURE.md).
+- Les mises à jour utilisent `tauri-plugin-updater` v2 (`2.14.1`) uniquement sur clic explicite sur « Mise à jour », avec vérification cryptographique Minisign (`requireSignedVersion: true`) et consentement utilisateur préalable. Voir [ARCHITECTURE_MISES_A_JOUR.md](ARCHITECTURE_MISES_A_JOUR.md) et [RELEASE_PROCEDURE.md](RELEASE_PROCEDURE.md).

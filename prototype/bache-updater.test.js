@@ -188,6 +188,9 @@ async function run() {
     assert.strictEqual(netRes.code, 'NETWORK_ERROR');
     assert.ok(netRes.message.includes('réseau indisponible'));
 
+    const frNet = U.classifyUpdaterError(new Error('Vérification impossible : réseau indisponible ou serveur GitHub inaccessible.'));
+    assert.strictEqual(frNet.code, 'NETWORK_ERROR');
+
     const ctrlSig = U.createUpdaterController({
       currentVersion: '2.1.1',
       configured: true,

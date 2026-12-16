@@ -17,7 +17,7 @@ Ce document spécifie l'intégration officielle de **Tauri Updater v2** pour Cal
 Versions stables compatibles avec `tauri 2.13.1` et `rust-version = "1.94"` :
 
 - `tauri-plugin-updater = "2"` (version résolue vérifiée sur crates.io : `2.14.1`)
-- `tauri-plugin-process = "2"` (version résolue vérifiée sur crates.io : `2.4.0`, uniquement si l'appel de redémarrage passe par le plugin JS, ou utilisation directe de `app.restart()` côté Rust)
+- `tauri-plugin-process` n'est **pas** requis sur Windows : lors d'une mise à jour NSIS, `update.install(&bytes)` dans `tauri-plugin-updater` lance l'installeur Windows en mode `/P /UPDATE /R` puis ferme proprement le processus courant (`std::process::exit(0)`). Sur d'autres cibles non Windows, `app.restart()` côté Rust gère le redémarrage sans plugin supplémentaire.
 
 ### Choix architectural recommandé : commandes Rust dédiées plutôt qu'exposition directe du plugin au JS
 
@@ -30,8 +30,8 @@ Au lieu d'accorder `updater:default` et `process:allow-restart` directement au f
    - En cas de réseau indisponible, timeout, manifeste `latest.json` invalide ou URL refusée, renvoie une erreur lisible sans révéler de secret ni de chemin interne sensible.
 2. `updater_install` :
    - Appelée uniquement après confirmation explicite de l'utilisateur dans la boîte de dialogue (et après `await storage.flush()` côté JS).
-   - Ré-exécute `app.updater()?.check().await`, appelle `update.download_and_install(...)` qui télécharge l'installateur NSIS, vérifie obligatoirement la signature Minisign `.sig` avec la `pubkey`, puis exécute l'installeur Windows en mode `"passive"`.
-   - Libère le verrou d'instance (`InstanceLock`) puis relance l'application via `app.restart()`.
+   - Ré-exécute `app.updater_builder()?.check().await`, télécharge les octets en HTTPS (`update.download`), vérifie explicitement la signature Minisign `.sig` avec la `pubkey` et `requireSignedVersion` (`update.verify(&bytes)`), libère `InstanceLockState`, puis exécute l'installeur Windows en mode `"passive"` (`update.install(&bytes)`), ou restaure le verrou en cas d'échec.
+   - Sur Windows NSIS, `update.install(&bytes)` passe `/P /UPDATE /R` à l'installeur et termine le processus courant afin que la nouvelle version redémarre automatiquement.
 
 Avantages de cette architecture :
 - Surface minimale dans `capabilities/default.json` (aucune permission générique `updater:*` ou `process:*` exposée dans le WebView).
@@ -90,9 +90,9 @@ Points de vigilance Windows :
    - En cas de signature invalide ou d'échec de téléchargement : rejette la mise à jour, conserve intactes la version installée et les données utilisateur, et affiche l'erreur de sécurité.
    - En cas de succès : ferme proprement le verrou d'instance, installe la mise à jour et redémarre l'application sur la nouvelle version avec les données conservées.
 
-## 6. Prérequis avant activation en v2.2.0
+## 6. État d'intégration (v2.2.0)
 
 - Le dépôt GitHub cible est `https://github.com/dev2025-dart/calculatrice-baches.git`.
-- Générer la clé Minisign via `cargo tauri signer generate`.
-- Configurer `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` dans GitHub Secrets.
-- Ajouter `tauri-plugin-updater = "2"` (`2.14.1`) dans `src-tauri/Cargo.toml`, copier `prototype/updater-v2.2.0/updater.rs` vers `src-tauri/src/updater.rs`, renseigner `pubkey` et l'endpoint `https://github.com/dev2025-dart/calculatrice-baches/releases/latest/download/latest.json` dans `src-tauri/tauri.conf.json`, et brancher `prototype/bache-updater.js` dans `src/index.html` (en alignant `APP_VERSION` / `DESKTOP_APP_VERSION` sur `2.2.0`).
+- La paire de clés Minisign a été générée hors du dépôt (`%USERPROFILE%\.tauri\bachecalc.key` et `.pub`), et les secrets GitHub Actions (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) sont configurés.
+- `tauri-plugin-updater = "2"` (`2.14.1`) est intégré dans `src-tauri/Cargo.toml`, `src-tauri/src/updater.rs` et `src-tauri/src/lib.rs`, la clé publique `.pub` et `requireSignedVersion: true` sont configurés dans `src-tauri/tauri.conf.json`, et `src/bache-updater.js` est branché sur le bouton « Mise à jour » de `src/index.html` (`DESKTOP_APP_VERSION = '2.2.0'`).
+- La mise à jour réelle de bout en bout reste à valider après publication d'une première GitHub Release signée (`v2.2.0`, puis test de passage vers une version supérieure signée).

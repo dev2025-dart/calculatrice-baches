@@ -1488,6 +1488,30 @@ html.is-storage-blocked body>main{display:none}
   </div>
 </dialog>
 
+<!-- ==================== MISE À JOUR ==================== -->
+<dialog class="sheet sheet-sm" id="updateDialog" aria-labelledby="updateDialogTitle">
+  <div class="sheet-head">
+    <h2 id="updateDialogTitle">Mise à jour disponible</h2>
+    <button class="icon-btn sm" type="button" id="updateDialogClose" aria-label="Fermer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <p class="sheet-sub" id="updateDialogVersions"></p>
+    <p class="field-hint" id="updateDialogDate" style="margin-top:4px"></p>
+    <div style="margin-top:12px">
+      <strong style="font-size:12.5px">Notes de publication</strong>
+      <pre id="updateDialogNotes" style="margin:6px 0 0;padding:10px 12px;border-radius:8px;background:var(--surface-2, rgba(127,127,127,.08));font-family:inherit;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto"></pre>
+    </div>
+    <p class="field-hint" style="margin-top:12px">La signature cryptographique de la mise à jour est vérifiée avant toute installation. Vos devis, tarifs, paramètres, logo et tampon locaux sont enregistrés et conservés dans votre dossier utilisateur avant le redémarrage.</p>
+  </div>
+  <div class="sheet-foot">
+    <div class="spacer"></div>
+    <button class="btn" type="button" id="updateDialogCancel">Plus tard</button>
+    <button class="btn btn-primary" type="button" id="updateDialogInstall">Télécharger et installer</button>
+  </div>
+</dialog>
+
 <section class="storage-fatal" id="storageFatalScreen" role="alertdialog" aria-modal="true" aria-labelledby="storageFatalTitle" hidden>
   <h2 id="storageFatalTitle">Impossible de charger les données locales</h2>
   <p id="storageFatalMsg"></p>
@@ -1522,6 +1546,7 @@ html.is-storage-blocked body>main{display:none}
 </dialog>
 
 <script src="bache-storage-adapter.js"></script>
+<script src="bache-updater.js"></script>
 <script id="core-script">
 /* ============================================================
    NOYAU : logique métier, calculs, générateurs de documents
@@ -3493,7 +3518,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
   'use strict';
 
   var C = window.BacheCore;
-  var DESKTOP_APP_VERSION = '2.1.1';
+  var DESKTOP_APP_VERSION = '2.2.0';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var state;
@@ -5844,16 +5869,104 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     newer.sort(function (a, b) { return compareVersions(b.version, a.version); });
     return { manifestUrl: manifestUrl, latest: newer[0] || null, count: newer.length };
   }
+  var UpdaterMod = window.BacheUpdater;
+  var desktopUpdateConfirmResolver = null;
+  function askDesktopUpdateConfirm(info) {
+    return new Promise(function (resolve) {
+      var dlg = $('#updateDialog');
+      if (!dlg) { resolve(false); return; }
+      var cur = (info && info.currentVersion) || DESKTOP_APP_VERSION;
+      var next = (info && info.version) || '';
+      $('#updateDialogTitle').textContent = 'Mise à jour ' + next + ' disponible';
+      $('#updateDialogVersions').textContent = 'Nouvelle version : ' + next + ' (version actuellement installée : ' + cur + ').';
+      var dateEl = $('#updateDialogDate');
+      if (dateEl) {
+        var rawDate = info && info.date ? String(info.date).trim() : '';
+        dateEl.textContent = rawDate ? ('Date de publication : ' + rawDate) : '';
+        dateEl.hidden = !rawDate;
+      }
+      var notesEl = $('#updateDialogNotes');
+      if (notesEl) {
+        var notes = info && info.notes ? String(info.notes).trim() : '';
+        notesEl.textContent = notes || 'Aucune note de version détaillée fournie pour cette publication.';
+      }
+      desktopUpdateConfirmResolver = resolve;
+      if (!dlg.open) dlg.showModal();
+      var cancelBtn = $('#updateDialogCancel');
+      if (cancelBtn) cancelBtn.focus();
+    });
+  }
+  (function bindUpdateDialogEvents() {
+    var dlg = $('#updateDialog');
+    if (!dlg) return;
+    dlg.addEventListener('cancel', function () { this.returnValue = 'no'; });
+    dlg.addEventListener('close', function () {
+      var ok = this.returnValue === 'yes';
+      if (desktopUpdateConfirmResolver) {
+        var fn = desktopUpdateConfirmResolver;
+        desktopUpdateConfirmResolver = null;
+        fn(ok);
+      }
+    });
+    var yes = $('#updateDialogInstall');
+    var no = $('#updateDialogCancel');
+    var cls = $('#updateDialogClose');
+    if (yes) yes.addEventListener('click', function () { dlg.close('yes'); });
+    if (no) no.addEventListener('click', function () { dlg.close('no'); });
+    if (cls) cls.addEventListener('click', function () { dlg.close('no'); });
+  })();
+
+  var desktopUpdaterCtrl = (isTauriApp && UpdaterMod && typeof UpdaterMod.createUpdaterController === 'function')
+    ? UpdaterMod.createUpdaterController({
+        currentVersion: DESKTOP_APP_VERSION,
+        configured: true,
+        bridge: UpdaterMod.createTauriUpdaterBridge(tauriInvoke),
+        flushStorage: async function () {
+          await saveNow();
+          if (storage && typeof storage.flush === 'function') await storage.flush();
+        },
+        confirmInstall: askDesktopUpdateConfirm,
+        onStatus: function (ev) {
+          if (!ev) return;
+          UPDATE_VIEW.phase = ev.phase === 'checking'
+            ? 'checking'
+            : (ev.phase === 'installing' ? 'downloading' : 'idle');
+          UPDATE_VIEW.count = ev.available ? 1 : 0;
+          setUpdateStatus(ev.message || '', ev.kind || '');
+        }
+      })
+    : null;
+
   async function checkForUpdates(opts) {
     opts = opts || {};
     if (isTauriApp) {
-      UPDATE_VIEW.pending = null;
-      UPDATE_VIEW.count = 0;
+      if (!desktopUpdaterCtrl) {
+        UPDATE_VIEW.pending = null;
+        UPDATE_VIEW.count = 0;
+        UPDATE_VIEW.lastError = '';
+        var fallbackMsg = 'Mises à jour indisponibles dans ce contexte.';
+        setUpdateStatus(fallbackMsg, 'err');
+        if (!opts.silent) toast(fallbackMsg, 'err');
+        return null;
+      }
+      if (opts.silent) {
+        setUpdateStatus('Application hors ligne (version ' + DESKTOP_APP_VERSION + ').', '');
+        return null;
+      }
+      var res = await desktopUpdaterCtrl.checkForUpdate();
+      if (!res.ok) {
+        UPDATE_VIEW.lastError = res.message || '';
+        toast(res.message || 'Vérification impossible.', 'err');
+        return null;
+      }
       UPDATE_VIEW.lastError = '';
-      var desktopMsg = 'Mises à jour gérées par l\'installateur Windows. Aucune vérification réseau automatique.';
-      setUpdateStatus(opts.silent ? 'Application hors ligne (version ' + DESKTOP_APP_VERSION + ').' : desktopMsg, '');
-      if (!opts.silent) toast(desktopMsg);
-      return null;
+      if (!res.available) {
+        UPDATE_VIEW.pending = null;
+        toast(res.message || ('Application à jour (version ' + DESKTOP_APP_VERSION + ').'), 'ok');
+        return { latest: null, count: 0 };
+      }
+      UPDATE_VIEW.pending = res.update;
+      return { latest: res.update, count: 1 };
     }
     if (UPDATE_VIEW.phase !== 'idle') return null;
     var manifestUrl = getUpdateManifestUrl();
@@ -5927,6 +6040,19 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     }
   }
   async function handleUpdateClick() {
+    if (isTauriApp && desktopUpdaterCtrl) {
+      var st = desktopUpdaterCtrl.getState();
+      if (st.phase !== 'idle') return;
+      var res = await desktopUpdaterCtrl.promptAndInstall();
+      if (res && !res.ok && res.message) {
+        toast(res.message, 'err');
+      } else if (res && res.canceled && res.message) {
+        toast(res.message, '');
+      } else if (res && res.ok && !res.installed && res.message) {
+        toast(res.message, 'ok');
+      }
+      return;
+    }
     if (UPDATE_VIEW.phase !== 'idle') return;
     if (!getUpdateManifestUrl()) {
       await checkForUpdates({ silent: false });

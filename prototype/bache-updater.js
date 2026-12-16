@@ -102,7 +102,7 @@
         message: 'Signature de mise à jour invalide ou non fiable : installation refusée par sécurité.'
       };
     }
-    if (/timeout|timed out|dns|network|connection|connect|fetch|offline|enotfound|econnrefused|http\s*(404|5\d\d)/.test(lower)) {
+    if (/timeout|timed out|délai|dns|network|réseau|indisponible|inaccessible|interrompu|connection|connect|fetch|offline|enotfound|econnrefused|http\s*(404|5\d\d)/.test(lower)) {
       return {
         code: 'NETWORK_ERROR',
         message: 'Vérification ou téléchargement impossible : réseau indisponible ou serveur GitHub inaccessible.'
@@ -132,7 +132,7 @@
 
   function createUpdaterController(options) {
     options = options || {};
-    var currentVersion = String(options.currentVersion || '2.1.1');
+    var currentVersion = String(options.currentVersion || '2.2.0');
     var configured = !!options.configured;
     var bridge = options.bridge || null;
     var flushStorage = typeof options.flushStorage === 'function' ? options.flushStorage : function () { return Promise.resolve(); };
