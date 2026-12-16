@@ -8,8 +8,8 @@ Le numéro de version suit Semantic Versioning (`MAJEUR.MINEUR.CORRECTIF`) et do
 
 - `src-tauri/Cargo.toml` (`package.version`)
 - `src-tauri/tauri.conf.json` (`version`)
-- `src/index.html` (`DESKTOP_APP_VERSION`, aligné sur `2.2.0` ; le noyau `core-script` conserve `APP_VERSION` interne pour les enveloppes `bachecalc-backup` v1)
-- Le tag Git de publication : `v<MAJEUR>.<MINEUR>.<CORRECTIF>` (exemple : `v2.2.0`)
+- `src/index.html` (`DESKTOP_APP_VERSION`, aligné sur `2.2.1` ; le noyau `core-script` est également aligné sur `2.2.1`)
+- Le tag Git de publication : `v<MAJEUR>.<MINEUR>.<CORRECTIF>` (exemple : `v2.2.1`)
 
 Règle de préservation :
 - Conservez les installateurs de référence déjà validés (`Calculatrice Bâches_2.1.0_x64-setup.exe`, `Calculatrice Bâches_2.1.1_x64-setup.exe`) en dehors du dépôt Git (archivage local ou GitHub Releases).
@@ -64,11 +64,11 @@ Contrôlez la sortie de `git status --short` avant `git add` : aucun fichier `.e
 ## 5. Publication d'une nouvelle version via GitHub Releases
 
 1. Créez et vérifiez le commit sur `main` après passage complet de la checklist.
-2. Créez le tag annoté correspondant à la version exacte (exemple `v2.2.0`) :
+2. Créez le tag annoté correspondant à la version exacte (exemple `v2.2.1`) :
    ```powershell
-   git tag -a v2.2.0 -m "Calculatrice Baches v2.2.0"
+   git tag -a v2.2.1 -m "Calculatrice Baches v2.2.1"
    ```
-3. Poussez la branche et le tag vers `origin` (`git push origin main` puis `git push origin v2.2.0`).
+3. Poussez la branche et le tag vers `origin` (`git push origin main` puis `git push origin v2.2.1`).
 4. Le workflow `.github/workflows/release.yml` compile sur `windows-latest`, exécute les tests, signe les artefacts avec `TAURI_SIGNING_PRIVATE_KEY`, génère `latest.json` + `.sig` et crée une **Release en brouillon** (`releaseDraft: true`).
 5. Inspectez les artefacts attachés dans GitHub Releases (`*_x64-setup.exe`, `*.sig`, `latest.json`), testez l'installateur sur un profil isolé, puis publiez la Release.
 

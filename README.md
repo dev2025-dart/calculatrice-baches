@@ -2,7 +2,7 @@
 
 Application Windows de bureau (Tauri v2 + Rust + interface HTML autonome) pour le calcul de surfaces/tarifs de bâches, l'archivage de devis, les rapports mensuels et l'export PDF **100 % hors ligne**.
 
-Version actuelle : **2.2.0** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
+Version actuelle : **2.2.1** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
 
 ## 1. Principes de fonctionnement et protection des données
 

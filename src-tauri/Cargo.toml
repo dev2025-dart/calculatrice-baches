@@ -1,6 +1,6 @@
 [package]
 name = "bachecalc"
-version = "2.2.0"
+version = "2.2.1"
 description = "Calculatrice Bâches : calculs, devis et rapports PDF hors ligne"
 edition = "2021"
 rust-version = "1.94"
