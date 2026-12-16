@@ -1,0 +1,56 @@
+# Rust et Cargo
+src-tauri/target/
+**/*.rs.bk
+*.pdb
+
+# Fichiers générés par Tauri au build
+src-tauri/gen/
+
+# Sauvegardes locales d'audit et artefacts binaires (publiés uniquement via GitHub Releases)
+backup-audit-*/
+*.exe
+*.msi
+*.sig
+*.zip
+*.tar.gz
+*.AppImage
+*.deb
+*.rpm
+
+# Node.js (si utilisé pour des outils de test)
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# Données utilisateur, sauvegardes JSON métier et documents générés
+data/
+EBWebView/
+.bachecalc.lock
+Bachecalc_Sauvegarde_*.json
+Bachecalc_Etat_Corrompu_*.json
+bachecalc.state.*.json
+bachecalc.mode.json
+pre-restore_*.json
+*.pdf
+
+# Clés privées de signature, certificats et secrets (NE JAMAIS COMMITER)
+*.key
+*.pem
+*.pfx
+*.p12
+*.snk
+.tauri/
+.env
+.env.*
+!.env.example
+tauri-signing*
+
+# Système, éditeurs et fichiers temporaires
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tmp*

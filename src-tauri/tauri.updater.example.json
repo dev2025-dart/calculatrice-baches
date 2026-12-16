@@ -1,0 +1,20 @@
+{
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": [
+      "nsis"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REMPLACER_PAR_CONTENU_DU_FICHIER_PUB_GENERE_PAR_TAURI_SIGNER",
+      "endpoints": [
+        "https://github.com/dev2025-dart/calculatrice-baches/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

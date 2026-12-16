@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Fenêtre principale : API Tauri de base uniquement. Les commandes applicatives sont exposées par leur enregistrement dans le gestionnaire d'invocations ; aucun accès générique au système de fichiers, au shell, au réseau ou aux mises à jour n'est accordé au frontend.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-destroy"
+  ]
+}
