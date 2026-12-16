@@ -34,8 +34,11 @@ bachecalc.mode.json
 pre-restore_*.json
 *.pdf
 
-# Clés privées de signature, certificats et secrets (NE JAMAIS COMMITER)
+# Clés privées de signature, sauvegardes de clés, certificats et secrets (NE JAMAIS COMMITER)
 *.key
+*.key.*
+*bachecalc.key*
+*.bak
 *.pem
 *.pfx
 *.p12
