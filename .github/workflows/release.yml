@@ -49,10 +49,11 @@ jobs:
         working-directory: src-tauri
         run: cargo audit
 
-      - name: Run JS adapter, updater, and publish safety tests
+      - name: Run JS adapter, updater, PDF, and publish safety tests
         run: |
           node prototype/bache-storage-adapter.test.js
           node prototype/bache-updater.test.js
+          node prototype/bache-quote-pdf.test.js
           node prototype/check-publish-safety.js
 
   release:
