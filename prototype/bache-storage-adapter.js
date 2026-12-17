@@ -101,6 +101,7 @@
         return invoke('storage_backup_before_restore', { content: content });
       },
       exportFile: function (request) { return invoke('export_file', { request: request }); },
+      openExistingPdf: function (path) { return invoke('open_existing_pdf', { path: path }); },
       pickBackupFile: function () { return invoke('pick_backup_file'); }
     };
   }

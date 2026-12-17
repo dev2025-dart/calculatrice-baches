@@ -1,7 +1,8 @@
 'use strict';
 
 /*
- * Tests Node métier, maquette, compatibilité des sauvegardes et pagination PDF (v2.2.1).
+ * Tests Node métier, maquette, frais de pose, compatibilité des sauvegardes
+ * et pagination PDF (v2.2.2).
  * Exécution : node prototype/bache-quote-pdf.test.js
  */
 
@@ -84,16 +85,18 @@ function parsePdfPages(pdfBytes) {
 
   return pageStreams.map((stream) => {
     const texts = [];
-    const textRe = /BT \/F\d+ ([\d.]+) Tf [\d. ]+ rg [\d.-]+ [\d.-]+ [\d.-]+ [\d.-]+ ([\d.-]+) ([\d.-]+) Tm \(([\s\S]*?)\) Tj ET/g;
+    const textRe = /BT \/(F\d+) ([\d.]+) Tf ([\d.]+ [\d.]+ [\d.]+) rg (?:[\d.-]+ [\d.-]+ [\d.-]+ [\d.-]+ )([\d.-]+) ([\d.-]+) Tm \(([\s\S]*?)\) Tj ET/g;
     let tm;
     while ((tm = textRe.exec(stream)) !== null) {
-      const unescaped = tm[4]
+      const unescaped = tm[6]
         .replace(/\\([()\\])/g, '$1')
         .replace(/\\([0-7]{3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
       texts.push({
-        size: parseFloat(tm[1]),
-        x: parseFloat(tm[2]),
-        y: parseFloat(tm[3]),
+        font: tm[1],
+        size: parseFloat(tm[2]),
+        color: tm[3],
+        x: parseFloat(tm[4]),
+        y: parseFloat(tm[5]),
         text: unescaped
       });
     }
@@ -214,6 +217,35 @@ async function run() {
     }
   });
 
+  await test('prix de la pose : défaut 5 000, nombre de poses, remises et entrées invalides', async () => {
+    assert.strictEqual(C.DEFAULT_POSE_PRICE, 5000);
+    const d0 = plain(C.computePosePricing(5000, 1, 0));
+    assert.deepStrictEqual(d0, { ok: true, unitPrice: 5000, qty: 1, gross: 5000, discountPct: 0, discount: 0, net: 5000 });
+
+    const d3 = plain(C.computePosePricing(5000, 3, 10));
+    assert.deepStrictEqual(d3, { ok: true, unitPrice: 5000, qty: 3, gross: 15000, discountPct: 10, discount: 1500, net: 13500 });
+
+    const dQty = plain(C.computePosePricing('5 000', '2', '25'));
+    assert.deepStrictEqual(dQty, { ok: true, unitPrice: 5000, qty: 2, gross: 10000, discountPct: 25, discount: 2500, net: 7500 });
+
+    const d100 = plain(C.computePosePricing(5000, 2, 100));
+    assert.deepStrictEqual(d100, { ok: true, unitPrice: 5000, qty: 2, gross: 10000, discountPct: 100, discount: 10000, net: 0 });
+
+    for (const [p, q, pct] of [
+      [-1, 1, 0],
+      ['abc', 1, 0],
+      [5000, 0, 0],
+      [5000, 1.5, 0],
+      [5000, 10000, 0],
+      [5000, 1, -1],
+      [5000, 1, 100.1],
+      [5000, 1, 'abc'],
+      [5000, 1, '']
+    ]) {
+      assert.strictEqual(C.computePosePricing(p, q, pct).ok, false, `aurait dû refuser (${p}, ${q}, ${pct})`);
+    }
+  });
+
   await test('normalisation et compatibilité des anciennes sauvegardes sans mockupPrice', async () => {
     const def = C.defaultState();
     assert.strictEqual(def.settings.mockupPrice, 5000);
@@ -266,6 +298,57 @@ async function run() {
     assert.strictEqual(oldDoc.mockup, null);
   });
 
+  await test('compatibilité des anciennes sauvegardes sans posePrice : prix de pose par défaut 5 000', async () => {
+    assert.strictEqual(C.defaultState().settings.posePrice, 5000);
+
+    const oldState = {
+      settings: {
+        rates: { normale: 3100, vinyle: 3500, decoupe: 4000, microperfore: 5000, transparent: 5000 },
+        mockupPrice: 5000,
+        theme: 'light',
+        company: { name: 'Atelier Historique' },
+        counter: 3,
+        memory: 0
+      },
+      lines: [],
+      quote: { id: 'q-cur', number: 'DEV-2026-0003', date: '2026-12-01', client: 'Client A' },
+      quotes: [
+        {
+          id: 'q-old-1',
+          number: 'DEV-2026-0001',
+          date: '2026-11-10',
+          client: 'Ancien Client',
+          lines: [
+            { type: 'normale', label: 'Bâche normale', l: '200', lu: 'm', lm: 2, h: '100', hu: 'cm', wm: 1, qty: 1, surface: 2, rate: 3000, amount: 6000 }
+          ],
+          total: 6000,
+          totalSurface: 2,
+          totalQty: 1
+        }
+      ],
+      reports: []
+    };
+
+    const env = await C.buildBackupEnvelope(oldState, 'baches');
+    delete env.state.settings.posePrice;
+    delete env.state.quotes[0].pose;
+    const payload = { state: env.state, mode: env.mode };
+    const canonical = C.backupCanonicalJson(payload);
+    const digest = await crypto.webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+    env.checksum.value = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+
+    const val = await C.validateBackupText(JSON.stringify(env));
+    assert.strictEqual(val.ok, true);
+    assert.strictEqual(val.warnings.length, 0, 'Aucun faux avertissement attendu : ' + JSON.stringify(val.warnings));
+    assert.strictEqual(val.state.settings.posePrice, 5000, 'Prix de pose par défaut appliqué aux anciennes sauvegardes');
+    assert.strictEqual(val.state.quotes[0].total, 6000, 'Le montant historique d\'un ancien devis ne doit jamais être recalculé');
+    assert.strictEqual(val.state.quotes[0].pose, null);
+
+    const oldDoc = C.docFromArchive(val.state.quotes[0], null, null);
+    assert.strictEqual(oldDoc.total, 6000);
+    assert.strictEqual(oldDoc.pose, null, 'Un devis ancien sans frais de pose n\'affiche pas de ligne de pose');
+  });
+
   await test('totaux sans double comptage et indépendance tarif général vs devis ponctuel', async () => {
     const st = C.defaultState();
     st.settings.mockupPrice = 5000;
@@ -279,9 +362,12 @@ async function run() {
     assert.strictEqual(exp.doc.totalQty, 3, 'totalQty limité aux bâches uniquement');
     assert.strictEqual(exp.doc.totalSurface, C.round3(1.8 + 2.88 * 2), 'totalSurface limité aux bâches');
     assert.deepStrictEqual(plain(exp.doc.mockup), { price: 7000, discountPct: 10, discount: 700, net: 6300 });
-    assert.strictEqual(exp.doc.subtotal, linesOnlyTotal + 6300);
-    assert.strictEqual(exp.doc.total, linesOnlyTotal + 6300, 'Pas de double comptage de la maquette');
+    // Frais de pose par défaut de l'export : 1 pose × 5 000 FCFA, remise 0 %
+    assert.deepStrictEqual(plain(exp.doc.pose), { unitPrice: 5000, qty: 1, gross: 5000, discountPct: 0, discount: 0, net: 5000 });
+    assert.strictEqual(exp.doc.subtotal, linesOnlyTotal + 6300 + 5000);
+    assert.strictEqual(exp.doc.total, linesOnlyTotal + 6300 + 5000, 'Pas de double comptage de la maquette ni des frais de pose');
     assert.strictEqual(st.settings.mockupPrice, 5000, 'Le paramètre général reste inchangé');
+    assert.strictEqual(st.settings.posePrice, C.DEFAULT_POSE_PRICE, 'Le prix de pose général reste inchangé');
     assert.strictEqual(st.lines.length, 2, 'La maquette n\'est jamais ajoutée à state.lines');
     assert.strictEqual(exp.fileName.startsWith('Devis_Client_Test_'), true);
     assert.strictEqual(exp.fileName.endsWith('.pdf'), true);
@@ -289,6 +375,7 @@ async function run() {
     const arch = C.archiveQuote(st, '2026-12-16T12:00:00', { mockup });
     assert.strictEqual(arch.total, linesOnlyTotal + 6300);
     assert.strictEqual(arch.subtotal, linesOnlyTotal);
+    assert.strictEqual(arch.pose, null, 'Sans options de pose, un devis archivé ne porte pas de frais de pose');
     st.quotes.push(arch);
     const env = await C.buildBackupEnvelope(st, 'baches');
     const val = await C.validateBackupText(JSON.stringify(env));
@@ -342,7 +429,16 @@ async function run() {
             );
           }
 
-          // Maquette unique, dernière ligne du tableau sur la dernière page des totaux
+          // Une seule ligne « Frais de pose » dans tout le PDF (montant net après remise)
+          const allPose = [];
+          pages.forEach((p, idx) => {
+            p.texts.forEach((t) => {
+              if (t.text.startsWith('Frais de pose')) allPose.push({ page: idx, y: t.y, text: t.text });
+            });
+          });
+          assert.strictEqual(allPose.length, 1, `Frais de pose doit apparaître 1 fois (count=${count})`);
+
+          // Maquette unique sur la page des totaux
           const allMockups = [];
           pages.forEach((p, idx) => {
             p.texts.forEach((t) => {
@@ -354,8 +450,28 @@ async function run() {
           const totalsPages = pages.map((p, idx) => ({ idx, hasTotal: p.texts.some((t) => t.text === 'TOTAL GÉNÉRAL') })).filter((x) => x.hasTotal);
           assert.strictEqual(totalsPages.length, 1, 'TOTAL GÉNÉRAL doit apparaître 1 fois');
           const totalsPageIdx = totalsPages[0].idx;
+          assert.strictEqual(allPose[0].page, totalsPageIdx, 'Frais de pose doit figurer sur la même page que les totaux');
           assert.strictEqual(allMockups[0].page, totalsPageIdx, 'Maquette doit figurer sur la même page que les totaux');
           assert.strictEqual(totalsPageIdx, pages.length - 1, 'Les totaux doivent figurer sur la dernière page');
+
+          // Libellés du PDF : en-tête « Prix Unitaire », plus aucun « PU »
+          const headerTexts = [];
+          pages.forEach((p) => { p.texts.forEach((t) => headerTexts.push(t.text)); });
+          assert(headerTexts.includes('Prix Unitaire'), `En-tête « Prix Unitaire » absent (count=${count})`);
+          assert(!headerTexts.some((t) => t.trim() === 'PU'), `Ancien libellé « PU » encore présent (count=${count})`);
+
+          // Zone NB : tout le texte en rouge, note des frais de pose en grand et en gras
+          const redNotes = [];
+          pages.forEach((p) => { p.texts.forEach((t) => { if (t.color === '0.78 0.08 0.08') redNotes.push(t); }); });
+          assert(redNotes.some((t) => t.text.startsWith('NB :')), 'Préfixe « NB : » rouge absent');
+          assert(redNotes.some((t) => /^Remise sur prix de maquette/.test(t.text)), 'Note de remise rouge absente');
+          const supportNote = redNotes.find((t) => t.text.startsWith('Type de support :'));
+          assert(supportNote, 'Note « Type de support » rouge absente');
+          assert(/Bâche|Vinyle|Microperforé/.test(supportNote.text), 'Le type de support doit provenir des lignes du devis');
+          const poseNote = redNotes.find((t) => t.text.startsWith('Les frais de pose'));
+          assert(poseNote, 'Note « Les frais de pose sont obligatoire » rouge absente');
+          assert.strictEqual(poseNote.size, 14, 'La note des frais de pose doit être en grand caractère');
+          assert.strictEqual(poseNote.font, 'F2', 'La note des frais de pose doit être en gras');
 
           const lastPage = pages[pages.length - 1];
           const maqY = allMockups[0].y;
@@ -373,10 +489,14 @@ async function run() {
           assert(totalGenEl.y > sigEl.y, `TOTAL GÉNÉRAL (${totalGenEl.y}) doit être au-dessus de Signature (${sigEl.y})`);
           assert(sigEl.y > footerEl.y + 30, `Signature (${sigEl.y}) trop proche du pied (${footerEl.y})`);
 
-          // Vérifier que toutes les lignes de tableau de la dernière page sont au-dessus ou au niveau de Maquette
+          // Signature numérique : italique (police bolditalic) et soulignement
+          assert.strictEqual(sigEl.font, 'F4', 'Signature Numérique doit être en italique');
+          assert(lastPage.stream.includes('0.22 0.22 0.22 RG'), 'Signature Numérique doit être soulignée');
+
+          // La dernière ligne du tableau (Frais de pose) est juste au-dessus des totaux
           const rowAmountsOnLast = lastPage.texts.filter((t) => t.x > 420 && t.text.endsWith('FCFA') && t.y > totalGenEl.y + 20);
           const minRowY = Math.min(...rowAmountsOnLast.map((r) => r.y));
-          assert(Math.abs(minRowY - maqY) < 2, `Maquette (${maqY}) n'est pas la dernière ligne du tableau (min=${minRowY})`);
+          assert(Math.abs(minRowY - allPose[0].y) < 2, `Frais de pose (${allPose[0].y}) n'est pas la dernière ligne du tableau (min=${minRowY})`);
         }
       }
     }

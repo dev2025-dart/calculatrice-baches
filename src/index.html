@@ -528,7 +528,7 @@ svg{display:block}
 .hi-total{text-align:right;min-width:108px}
 .hi-total strong{display:block;font-size:15px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hi-total span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
-.hi-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hi-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .hi-actions .btn{padding:6px 10px;font-size:12px}
 .report-note{font-size:11.5px;color:var(--muted);padding:0 15px 13px}
 .report-item{
@@ -694,13 +694,14 @@ dialog.sheet-xs{width:min(420px,calc(100vw - 28px))}
   border:1px solid var(--border);border-radius:var(--r-md);background:var(--panel-2);
 }
 .export-mockup-grid{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px}
+.export-pose-grid{display:grid;grid-template-columns:minmax(0,1fr) 92px 128px;gap:10px}
 .export-mockup-preview{
   display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
   margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);
   font-size:12px;color:var(--text-soft);font-variant-numeric:tabular-nums;
 }
 .export-mockup-preview strong{color:var(--text);font-weight:700}
-@media (max-width:460px){.export-fields,.export-mockup-grid{grid-template-columns:1fr}}
+@media (max-width:460px){.export-fields,.export-mockup-grid,.export-pose-grid{grid-template-columns:1fr}}
 
 .notice{
   display:flex;gap:9px;margin-top:14px;padding:10px 12px;border-radius:var(--r-sm);
@@ -1220,8 +1221,19 @@ html.is-storage-blocked body>main{display:none}
             <span class="rate-unit">FCFA</span>
           </div>
         </div>
+        <div class="rate-row">
+          <div>
+            <div class="rate-name"><label for="ratePosePrice">Prix de la pose</label></div>
+            <div class="rate-hint">Montant unitaire appliqué à chaque pose · défaut : 5 000 FCFA</div>
+          </div>
+          <div class="rate-input">
+            <input class="input" id="ratePosePrice" type="text" inputmode="decimal" value="5000" aria-label="Prix de la pose en FCFA" aria-describedby="ratePoseError">
+            <span class="rate-unit">FCFA</span>
+          </div>
+        </div>
       </div>
       <p class="form-error" id="rateMockupError" role="alert" hidden></p>
+      <p class="form-error" id="ratePoseError" role="alert" hidden></p>
       <div style="display:flex;justify-content:flex-end;margin-top:16px">
         <button class="btn btn-ghost btn-sm" type="button" id="btnResetRates">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
@@ -1423,6 +1435,28 @@ html.is-storage-blocked body>main{display:none}
       </div>
       <p class="form-error" id="exportMockupError" role="alert" hidden></p>
     </div>
+    <div class="export-mockup-box">
+      <div class="export-pose-grid">
+        <div class="field">
+          <label for="exportPosePrice">Prix unitaire pose (FCFA)</label>
+          <input class="input" id="exportPosePrice" type="text" inputmode="decimal" autocomplete="off" value="5000" aria-describedby="exportPoseError">
+        </div>
+        <div class="field">
+          <label for="exportPoseQty">Nb de poses</label>
+          <input class="input" id="exportPoseQty" type="number" min="1" max="9999" step="1" inputmode="numeric" autocomplete="off" value="1" aria-describedby="exportPoseError">
+        </div>
+        <div class="field">
+          <label for="exportPoseDiscount">Remise pose (%)</label>
+          <input class="input" id="exportPoseDiscount" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="exportPoseError">
+        </div>
+      </div>
+      <div class="export-mockup-preview" id="exportPosePreview" aria-live="polite">
+        <span>Montant brut : <strong id="exportPoseGross">5 000 FCFA</strong></span>
+        <span>Remise : <strong id="exportPoseDiscountAmount">0 FCFA</strong></span>
+        <span>Net pose : <strong id="exportPoseNet">5 000 FCFA</strong></span>
+      </div>
+      <p class="form-error" id="exportPoseError" role="alert" hidden></p>
+    </div>
     <div class="export-file">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 15px"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>
       <span>Fichier :</span>
@@ -1596,9 +1630,10 @@ html.is-storage-blocked body>main{display:none}
    ============================================================ */
 'use strict';
 
-var APP_VERSION = '2.2.1';
+var APP_VERSION = '2.2.2';
 var STORAGE_KEY = 'bachecalc.state.v2';
 var DEFAULT_MOCKUP_PRICE = 5000;
+var DEFAULT_POSE_PRICE = 5000;
 
 /* ---------- Types de bâches & tarifs ---------- */
 var BACHE_TYPES = [
@@ -1805,26 +1840,54 @@ function lineAmount(state, line) {
   var total = round3(round3(line.surface) * qty);
   return Math.round(total * rateOf(state, line.type));
 }
-function computeMockupPricing(priceRaw, discountPctRaw) {
-  var pNum = typeof priceRaw === 'number' ? priceRaw : parseDecimal(priceRaw);
-  if (!isFinite(pNum) || pNum < 0) {
-    return { ok: false, field: 'price', error: 'Le prix de la maquette doit être un nombre supérieur ou égal à 0.' };
+function computeDiscountedFee(unitPriceRaw, qtyRaw, discountPctRaw, labels) {
+  var uNum = typeof unitPriceRaw === 'number' ? unitPriceRaw : parseDecimal(unitPriceRaw);
+  if (!isFinite(uNum) || uNum < 0) {
+    return { ok: false, field: 'unitPrice', error: 'Le ' + labels.unit + ' doit être un nombre supérieur ou égal à 0.' };
+  }
+  var qNum = typeof qtyRaw === 'number' ? qtyRaw : parseDecimal(qtyRaw);
+  if (!isFinite(qNum) || qNum < 1 || Math.abs(qNum - Math.round(qNum)) > 1e-9 || qNum > 9999) {
+    return { ok: false, field: 'qty', error: 'Le nombre de poses doit être un entier compris entre 1 et 9 999.' };
   }
   var pctNum = typeof discountPctRaw === 'number' ? discountPctRaw : parseDecimal(discountPctRaw);
   if (!isFinite(pctNum) || pctNum < 0 || pctNum > 100) {
-    return { ok: false, field: 'discount', error: 'La remise sur la maquette doit être comprise entre 0 % et 100 %.' };
+    return { ok: false, field: 'discount', error: 'La ' + labels.pct + ' doit être comprise entre 0 % et 100 %.' };
   }
-  var price = Math.round(pNum);
+  var unitPrice = Math.round(uNum);
+  var qty = Math.round(qNum);
+  var gross = unitPrice * qty;
   var pct = round2(pctNum);
-  var discount = pct >= 100 ? price : (pct <= 0 ? 0 : Math.round(price * pct / 100));
-  if (discount > price) discount = price;
-  return { ok: true, price: price, discountPct: pct, discount: discount, net: price - discount };
+  var discount = pct >= 100 ? gross : (pct <= 0 ? 0 : Math.round(gross * pct / 100));
+  if (discount > gross) discount = gross;
+  return { ok: true, unitPrice: unitPrice, qty: qty, gross: gross, discountPct: pct, discount: discount, net: gross - discount };
+}
+function computeMockupPricing(priceRaw, discountPctRaw) {
+  var r = computeDiscountedFee(priceRaw, 1, discountPctRaw, {
+    unit: 'prix de la maquette',
+    pct: 'remise sur la maquette'
+  });
+  if (!r.ok) {
+    return { ok: false, field: r.field === 'discount' ? 'discount' : 'price', error: r.error };
+  }
+  return { ok: true, price: r.unitPrice, discountPct: r.discountPct, discount: r.discount, net: r.net };
+}
+function computePosePricing(unitPriceRaw, qtyRaw, discountPctRaw) {
+  return computeDiscountedFee(unitPriceRaw, qtyRaw, discountPctRaw, {
+    unit: 'prix de la pose',
+    pct: 'remise sur les frais de pose'
+  });
 }
 function normalizeMockupObj(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
   var res = computeMockupPricing(m.price, m.discountPct != null ? m.discountPct : 0);
   if (!res.ok) return null;
   return { price: res.price, discountPct: res.discountPct, discount: res.discount, net: res.net };
+}
+function normalizePoseObj(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  var res = computePosePricing(p.unitPrice, p.qty != null ? p.qty : 1, p.discountPct != null ? p.discountPct : 0);
+  if (!res.ok) return null;
+  return { unitPrice: res.unitPrice, qty: res.qty, gross: res.gross, discountPct: res.discountPct, discount: res.discount, net: res.net };
 }
 
 /* ---------- État : normalisation, numéro de devis ---------- */
@@ -1884,11 +1947,12 @@ function normalizeArchivedQuote(raw) {
 
   var co = raw.company && typeof raw.company === 'object' ? raw.company : {};
   var mockup = normalizeMockupObj(raw.mockup);
+  var pose = normalizePoseObj(raw.pose);
   var linesTotal = Math.round(total);
   var subtotal = (raw.subtotal != null && isFinite(Number(raw.subtotal)) && Number(raw.subtotal) >= 0)
     ? Math.round(Number(raw.subtotal))
     : linesTotal;
-  var computedTotal = linesTotal + (mockup ? mockup.net : 0);
+  var computedTotal = linesTotal + (mockup ? mockup.net : 0) + (pose ? pose.net : 0);
   return {
     id: cleanText(raw.id) || ('q' + date.replace(/-/g, '') + Math.random().toString(36).slice(2, 6)),
     number: number,
@@ -1898,9 +1962,11 @@ function normalizeArchivedQuote(raw) {
     createdAt: createdAt,
     updatedAt: updatedAt,
     savedAt: stamp,
+    pdfPath: typeof raw.pdfPath === 'string' && raw.pdfPath.trim() ? raw.pdfPath.trim() : '',
     rates: raw.rates && typeof raw.rates === 'object' ? Object.assign({}, raw.rates) : {},
     lines: lines,
     mockup: mockup,
+    pose: pose,
     subtotal: subtotal,
     total: Math.round(raw.total != null && isFinite(Number(raw.total)) ? Number(raw.total) : computedTotal),
     totalSurface: round3(raw.totalSurface != null && isFinite(Number(raw.totalSurface)) ? Number(raw.totalSurface) : totalSurface),
@@ -1986,6 +2052,11 @@ function normalizeState(raw) {
     var mp = Number(rs.mockupPrice);
     if (isFinite(mp) && mp >= 0) mockupPrice = Math.round(mp);
   }
+  var posePrice = DEFAULT_POSE_PRICE;
+  if (rs.posePrice !== undefined && rs.posePrice !== null) {
+    var pp = Number(rs.posePrice);
+    if (isFinite(pp) && pp >= 0) posePrice = Math.round(pp);
+  }
 
   var quote = src.quote && typeof src.quote === 'object' ? src.quote : {};
   var dateISO = /^\d{4}-\d{2}-\d{2}$/.test(String(quote.date)) ? String(quote.date) : isoToday();
@@ -1999,6 +2070,7 @@ function normalizeState(raw) {
     ? String(quote.createdAt)
     : (dateISO + 'T12:00:00.000Z');
   var savedAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(quote.savedAt)) ? String(quote.savedAt) : '';
+  var quotePdfPath = typeof quote.pdfPath === 'string' && quote.pdfPath.trim() ? quote.pdfPath.trim() : '';
 
   var lines = [];
   if (Array.isArray(src.lines)) {
@@ -2058,11 +2130,11 @@ function normalizeState(raw) {
 
   return {
     settings: {
-      rates: rates, mockupPrice: mockupPrice, theme: theme,
+      rates: rates, mockupPrice: mockupPrice, posePrice: posePrice, theme: theme,
       company: company, logo: logo, stamp: stamp, counter: counter, memory: memory
     },
     lines: lines,
-    quote: { id: quoteId, number: number, date: dateISO, client: client, clientStatus: clientStatus, createdAt: createdAt, savedAt: savedAt },
+    quote: { id: quoteId, number: number, date: dateISO, client: client, clientStatus: clientStatus, createdAt: createdAt, savedAt: savedAt, pdfPath: quotePdfPath },
     quotes: (Array.isArray(src.quotes) ? src.quotes : []).map(normalizeArchivedQuote).filter(Boolean),
     reports: (Array.isArray(src.reports) ? src.reports : []).map(normalizeReport).filter(Boolean)
   };
@@ -2071,7 +2143,7 @@ function normalizeState(raw) {
 function defaultState() {
   var today = isoToday();
   return normalizeState({
-    settings: { rates: Object.assign({}, DEFAULT_RATES), mockupPrice: DEFAULT_MOCKUP_PRICE, theme: 'system', counter: 1, memory: 0 },
+    settings: { rates: Object.assign({}, DEFAULT_RATES), mockupPrice: DEFAULT_MOCKUP_PRICE, posePrice: DEFAULT_POSE_PRICE, theme: 'system', counter: 1, memory: 0 },
     lines: [],
     quote: { number: makeQuoteNumber(1, today), date: today }
   });
@@ -2102,6 +2174,30 @@ function resolveMockupOpt(opts, fallbackPrice, allowNullDefault) {
   var rDef = computeMockupPricing(fallbackPrice, 0);
   if (!rDef.ok) throw new Error(rDef.error);
   return { price: rDef.price, discountPct: rDef.discountPct, discount: rDef.discount, net: rDef.net };
+}
+function resolvePoseOpt(opts, fallbackUnitPrice, allowNullDefault) {
+  if (opts && opts.pose === null) return null;
+  if (opts && opts.pose !== undefined) {
+    if (!opts.pose || typeof opts.pose !== 'object' || Array.isArray(opts.pose)) {
+      throw new Error('Paramètres des frais de pose invalides.');
+    }
+    var rObj = computePosePricing(opts.pose.unitPrice, opts.pose.qty != null ? opts.pose.qty : 1, opts.pose.discountPct != null ? opts.pose.discountPct : 0);
+    if (!rObj.ok) throw new Error(rObj.error);
+    return { unitPrice: rObj.unitPrice, qty: rObj.qty, gross: rObj.gross, discountPct: rObj.discountPct, discount: rObj.discount, net: rObj.net };
+  }
+  if (opts && (opts.posePrice !== undefined || opts.poseQty !== undefined || opts.poseDiscountPct !== undefined)) {
+    var rSplit = computePosePricing(
+      opts.posePrice !== undefined ? opts.posePrice : fallbackUnitPrice,
+      opts.poseQty !== undefined ? opts.poseQty : 1,
+      opts.poseDiscountPct !== undefined ? opts.poseDiscountPct : 0
+    );
+    if (!rSplit.ok) throw new Error(rSplit.error);
+    return { unitPrice: rSplit.unitPrice, qty: rSplit.qty, gross: rSplit.gross, discountPct: rSplit.discountPct, discount: rSplit.discount, net: rSplit.net };
+  }
+  if (allowNullDefault) return null;
+  var rDef = computePosePricing(fallbackUnitPrice, 1, 0);
+  if (!rDef.ok) throw new Error(rDef.error);
+  return { unitPrice: rDef.unitPrice, qty: rDef.qty, gross: rDef.gross, discountPct: rDef.discountPct, discount: rDef.discount, net: rDef.net };
 }
 
 function buildDocModel(state, opts) {
@@ -2141,8 +2237,12 @@ function buildDocModel(state, opts) {
     ? state.settings.mockupPrice
     : DEFAULT_MOCKUP_PRICE;
   var mockup = resolveMockupOpt(opts, fallbackMockup, false);
+  var fallbackPose = (state && state.settings && state.settings.posePrice != null)
+    ? state.settings.posePrice
+    : DEFAULT_POSE_PRICE;
+  var pose = resolvePoseOpt(opts, fallbackPose, false);
   var linesSubtotal = Math.round(total);
-  var subtotal = linesSubtotal + (mockup ? mockup.net : 0);
+  var grandTotal = linesSubtotal + (mockup ? mockup.net : 0) + (pose ? pose.net : 0);
 
   return {
     company: state.settings.company,
@@ -2154,8 +2254,9 @@ function buildDocModel(state, opts) {
     dateISO: state.quote.date,
     lines: rows,
     mockup: mockup,
-    subtotal: subtotal,
-    total: subtotal,
+    pose: pose,
+    subtotal: grandTotal,
+    total: grandTotal,
     totalSurface: round3(totalSurface),
     totalQty: totalQty
   };
@@ -2244,6 +2345,13 @@ function archiveQuote(state, stamp, opts) {
       : DEFAULT_MOCKUP_PRICE;
     mockup = resolveMockupOpt(opts, fallbackMp, true);
   }
+  var pose = null;
+  if (opts.pose !== undefined || opts.posePrice !== undefined || opts.poseQty !== undefined || opts.poseDiscountPct !== undefined) {
+    var fallbackPp = (state && state.settings && state.settings.posePrice != null)
+      ? state.settings.posePrice
+      : DEFAULT_POSE_PRICE;
+    pose = resolvePoseOpt(opts, fallbackPp, true);
+  }
   var linesSubtotal = Math.round(total);
   return {
     id: state.quote.id,
@@ -2254,11 +2362,13 @@ function archiveQuote(state, stamp, opts) {
     createdAt: state.quote.createdAt || ts,
     updatedAt: ts,
     savedAt: ts,
+    pdfPath: typeof opts.pdfPath === 'string' && opts.pdfPath.trim() ? opts.pdfPath.trim() : (state.quote.pdfPath || ''),
     rates: Object.assign({}, state.settings.rates),
     lines: lines,
     mockup: mockup,
+    pose: pose,
     subtotal: linesSubtotal,
-    total: linesSubtotal + (mockup ? mockup.net : 0),
+    total: linesSubtotal + (mockup ? mockup.net : 0) + (pose ? pose.net : 0),
     totalSurface: round3(totalSurface),
     totalQty: totalQty,
     company: Object.assign({}, state.settings.company),
@@ -2290,16 +2400,21 @@ function docFromArchive(q, logo, stamp, opts) {
     };
   });
   var existingMockup = normalizeMockupObj(q.mockup);
+  var existingPose = normalizePoseObj(q.pose);
   var rawTotal = Number(q.total) || 0;
   var baseLinesTotal = (q.subtotal != null && isFinite(Number(q.subtotal)))
     ? Math.round(Number(q.subtotal))
-    : Math.max(0, Math.round(rawTotal - (existingMockup ? existingMockup.net : 0)));
-  var hasOverride = opts.mockup !== undefined || opts.mockupPrice !== undefined || opts.mockupDiscountPct !== undefined;
-  var mockup = hasOverride
+    : Math.max(0, Math.round(rawTotal - (existingMockup ? existingMockup.net : 0) - (existingPose ? existingPose.net : 0)));
+  var hasMockupOverride = opts.mockup !== undefined || opts.mockupPrice !== undefined || opts.mockupDiscountPct !== undefined;
+  var hasPoseOverride = opts.pose !== undefined || opts.posePrice !== undefined || opts.poseQty !== undefined || opts.poseDiscountPct !== undefined;
+  var mockup = hasMockupOverride
     ? resolveMockupOpt(opts, existingMockup ? existingMockup.price : DEFAULT_MOCKUP_PRICE, true)
     : existingMockup;
-  var subtotal = hasOverride
-    ? (baseLinesTotal + (mockup ? mockup.net : 0))
+  var pose = hasPoseOverride
+    ? resolvePoseOpt(opts, existingPose ? existingPose.unitPrice : DEFAULT_POSE_PRICE, true)
+    : existingPose;
+  var subtotal = (hasMockupOverride || hasPoseOverride)
+    ? (baseLinesTotal + (mockup ? mockup.net : 0) + (pose ? pose.net : 0))
     : rawTotal;
   return {
     company: q.company || {},
@@ -2311,6 +2426,7 @@ function docFromArchive(q, logo, stamp, opts) {
     dateISO: q.date,
     lines: rows,
     mockup: mockup,
+    pose: pose,
     subtotal: Math.round(subtotal),
     total: Math.round(subtotal),
     totalSurface: Number(q.totalSurface) || 0,
@@ -2626,6 +2742,10 @@ function createPdfCanvas(width, height) {
     else if (o.align === 'center') tx = x - w / 2;
     canvas.op('BT /' + fontRef(style) + ' ' + fmtNum(size) + ' Tf ' + color + ' rg 1 0 0 1 '
       + fmtNum(tx) + ' ' + fmtNum(y) + ' Tm (' + pdfEscape(str) + ') Tj ET');
+    if (o.underline && w > 0) {
+      var uy = y - size * 0.14;
+      canvas.line(tx, uy, tx + w, uy, color, Math.max(0.5, size * 0.06));
+    }
     return w;
   };
 
@@ -2754,6 +2874,7 @@ function createPdfCanvas(width, height) {
 /* --- Éléments communs au devis et au rapport --- */
 var PDF_BLUE = '0 0.439 0.753';        /* #0070C0 du modèle */
 var PDF_BLUE_DARK = '0 0.31 0.55';
+var PDF_RED = '0.78 0.08 0.08';
 var PDF_INK = '0 0 0';
 var PDF_GREY = '0.35 0.35 0.35';
 var PDF_LIGHT = '0.753 0.753 0.753';
@@ -2877,7 +2998,7 @@ function buildPdf(doc) {
   var cols = [
     { x: COLX[0], w: COLW[0], align: 'left', label: 'Désignations' },
     { x: COLX[1], w: COLW[1], align: 'center', label: 'Qté' },
-    { x: COLX[2], w: COLW[2], align: 'right', label: 'PU' },
+    { x: COLX[2], w: COLW[2], align: 'right', label: 'Prix Unitaire' },
     { x: COLX[3], w: COLW[3], align: 'right', label: 'Montant' }
   ];
 
@@ -2886,10 +3007,11 @@ function buildPdf(doc) {
     P.fillRect(TX0, top - h, TBL_W, h, PDF_BLUE);
     P.strokeRect(TX0, top - h, TBL_W, h, '0 0 0', 0.5);
     for (var i = 1; i < 4; i++) P.line(COLX[i], top, COLX[i], top - h, '0 0 0', 0.5);
-    var base = top - h / 2 - 5.3;
     cols.forEach(function (c) {
       var x = c.align === 'right' ? c.x + c.w - 6 : c.align === 'center' ? c.x + c.w / 2 : c.x + 6;
-      P.text(c.label, x, base, { size: 15.5, bold: true, color: PDF_WHITE, align: c.align });
+      var hSize = fitSize(c.label, c.w - 10, 15.5, 'bold', 9.5);
+      var yBase = top - h / 2 - hSize * 0.34;
+      P.text(c.label, x, yBase, { size: hSize, bold: true, color: PDF_WHITE, align: c.align });
     });
     return top - h;
   }
@@ -2914,7 +3036,7 @@ function buildPdf(doc) {
     var qtyText = String(line.qty);
     P.text(qtyText, COLX[1] + COLW[1] / 2, top - 13.5, { size: 13.5, align: 'center' });
 
-    var puVal = line.isMockup ? Number(line.unitPrice || 0) : Math.round(line.surface * line.rate);
+    var puVal = (line.isMockup || line.isPose) ? Number(line.unitPrice || 0) : Math.round(line.surface * line.rate);
     var puText = moneyShort(puVal) + ' FCFA';
     var puSize = fitSize(puText, COLW[2] - 12, 13.5, 'regular', 9);
     P.text(puText, COLX[2] + COLW[2] - 6, top - 13.5, { size: puSize, align: 'right' });
@@ -2933,57 +3055,52 @@ function buildPdf(doc) {
     return H - 68;
   }
 
-  /* --- Note technique (bas gauche) ---
-     Regroupe les lignes identiques (matériau + dimensions) pour rester lisible
-     sans jamais présenter une seule dimension comme représentant tout le devis. */
+  /* --- Note technique (bas gauche, rouge) --- */
   var NOTE_X = LEFT;
-  var NOTE_W = 232;
-  function buildNoteGroups() {
-    var groups = [], map = {};
+  var NOTE_W = 240;
+  function buildSupportList() {
+    var labels = [], seen = {};
     doc.lines.forEach(function (line) {
-      var lm = Number(line.lm) || 0;
-      var wm = Number(line.wm) || 0;
-      if (lm <= 0 || wm <= 0) return;
-      var key = line.typeLabel + '|' + lm + '|' + wm + '|' + line.rate;
-      var g = map[key];
-      if (!g) {
-        g = map[key] = {
-          label: line.typeLabel, lm: lm, wm: wm,
-          rate: Number(line.rate) || 0, qty: 0, surface: 0
-        };
-        groups.push(g);
+      var lbl = cleanText(line.typeLabel);
+      if (!lbl) return;
+      var k = lbl.toLowerCase();
+      if (!seen[k]) {
+        seen[k] = true;
+        labels.push(lbl);
       }
-      g.qty += line.qty || 1;
-      g.surface += (Number(line.surface) || 0) * (line.qty || 1);
     });
-    return groups;
+    return labels;
+  }
+  function formatDiscountNote() {
+    var mPct = doc.mockup ? Number(doc.mockup.discountPct || 0) : 0;
+    var pPct = doc.pose ? Number(doc.pose.discountPct || 0) : 0;
+    if (mPct > 0 && pPct > 0) {
+      if (Math.abs(mPct - pPct) < 1e-9) {
+        return 'Remise sur prix de maquette et prix de pose de ' + numFr(mPct, 2) + ' %';
+      }
+      return 'Remise sur prix de maquette de ' + numFr(mPct, 2)
+        + ' % et sur prix de pose de ' + numFr(pPct, 2) + ' %';
+    }
+    if (mPct > 0) {
+      return 'Remise sur prix de maquette de ' + numFr(mPct, 2) + ' %';
+    }
+    if (pPct > 0) {
+      return 'Remise sur prix de pose de ' + numFr(pPct, 2) + ' %';
+    }
+    return 'Remise sur prix de maquette et prix de pose de 0 %';
   }
   function buildNoteItems() {
     var items = [];
     function push(text, size, bold, gap, color) {
-      items.push({ text: text, size: size, bold: !!bold, gap: gap || 0, color: color || '0.14 0.14 0.14' });
+      items.push({ text: text, size: size, bold: !!bold, gap: gap || 0, color: color || PDF_RED });
     }
-    push('NB :', 11.5, true, 0, '0.08 0.08 0.08');
-    var groups = buildNoteGroups();
-    if (groups.length === 1) {
-      var g = groups[0];
-      push('Largeur : ' + dimShortM(g.wm), 10.5, false, 5);
-      push('Hauteur : ' + dimShortM(g.lm), 10.5, false, 1);
-      push('Nombre total de mètre : ' + surfaceFmt(doc.totalSurface), 10.5, false, 1);
-    } else if (groups.length > 1) {
-      var shown = groups.slice(0, 8);
-      shown.forEach(function (g, i) {
-        push(g.label + ', ' + dimShortM(g.lm) + ' / ' + dimShortM(g.wm) + ' (×' + g.qty + ')',
-          10, true, i === 0 ? 6 : 8, '0.1 0.1 0.1');
-        push('Largeur : ' + dimShortM(g.wm) + '  ·  Hauteur : ' + dimShortM(g.lm), 9.6, false, 1);
-        push('Surface : ' + surfaceFmt(g.surface), 9.6, false, 1);
-      });
-      if (groups.length > shown.length) {
-        push('… et ' + (groups.length - shown.length) + ' autre(s) dimension(s) : voir le tableau.',
-          9, false, 6, '0.32 0.32 0.32');
-      }
-      push('Nombre total de mètre : ' + surfaceFmt(doc.totalSurface), 10.5, true, 8, '0.08 0.08 0.08');
+    push('NB :', 11.5, true, 0, PDF_RED);
+    push(formatDiscountNote(), 10.5, false, 5, PDF_RED);
+    var supportTypes = buildSupportList();
+    if (supportTypes.length) {
+      push('Type de support : ' + supportTypes.join(', '), 10.5, false, 3, PDF_RED);
     }
+    push('Les frais de pose sont obligatoire', 14, true, 5, PDF_RED);
     return items;
   }
   function noteItemsHeight(items) {
@@ -3011,6 +3128,19 @@ function buildPdf(doc) {
       amount: doc.mockup.net
     });
   }
+  if (doc.pose && typeof doc.pose.net === 'number') {
+    var poseLabel = 'Frais de pose';
+    if (doc.pose.discountPct > 0) {
+      poseLabel += ' (remise ' + numFr(doc.pose.discountPct, 2) + ' %)';
+    }
+    tableRows.push({
+      isPose: true,
+      designation: poseLabel,
+      qty: doc.pose.qty || 1,
+      unitPrice: doc.pose.unitPrice,
+      amount: doc.pose.net
+    });
+  }
 
   var SAFE_BOTTOM_Y = 78;
   var ROW_BREAK_Y = 88;
@@ -3031,8 +3161,12 @@ function buildPdf(doc) {
   tableRows.forEach(function (line, idx) {
     var r = rowLayout(line);
     var isLast = idx === tableRows.length - 1;
-    if (isLast) {
-      var needCombined = r.h + TOTALS_GAP + totalsH + tailReserve;
+    /* La ligne de maquette suivie de la ligne de pose reste sur la même page
+       que la pose et les totaux, comme la dernière ligne du tableau. */
+    var nextIsPose = !isLast && tableRows[idx + 1].isPose === true;
+    if (isLast || nextIsPose) {
+      var needCombined = r.h + (nextIsPose ? rowLayout(tableRows[idx + 1]).h : 0)
+        + TOTALS_GAP + totalsH + tailReserve;
       if (top - needCombined < SAFE_BOTTOM_Y) {
         startPage();
         top = continuationTop();
@@ -3047,7 +3181,8 @@ function buildPdf(doc) {
   });
 
   /* --- Totaux ---
-     La dernière ligne du tableau (Maquette) reste toujours sur la même page que les totaux. */
+     Les dernières lignes du tableau (maquette et frais de pose) restent
+     toujours sur la même page que les totaux. */
   if (top - TOTALS_GAP - totalsH - tailReserve < SAFE_BOTTOM_Y) {
     startPage();
     top = continuationTop();
@@ -3095,7 +3230,7 @@ function buildPdf(doc) {
     ? Math.min(totalsBottomY - 22, 210)
     : Math.min(noteY - 24, 210);
   if (sigTitleY < SAFE_BOTTOM_Y + 28) sigTitleY = SAFE_BOTTOM_Y + 28;
-  P.text('Signature Numérique', RIGHT, sigTitleY, { size: 11, bold: true, color: '0.22 0.22 0.22', align: 'right' });
+  P.text('Signature Numérique', RIGHT, sigTitleY, { size: 11, bold: true, italic: true, underline: true, color: '0.22 0.22 0.22', align: 'right' });
   if (stampImg) {
     var sigMaxW = 168, sigMaxH = 86;
     var sSc = Math.min(sigMaxW / stampImg.w, sigMaxH / stampImg.h);
@@ -3486,6 +3621,9 @@ async function validateBackupText(text, opts) {
     if (st.settings.mockupPrice !== undefined && (typeof st.settings.mockupPrice !== 'number' || !isFinite(st.settings.mockupPrice) || st.settings.mockupPrice < 0)) {
       warn('Prix de la maquette invalide : la valeur par défaut (5 000 FCFA) sera utilisée.');
     }
+    if (st.settings.posePrice !== undefined && (typeof st.settings.posePrice !== 'number' || !isFinite(st.settings.posePrice) || st.settings.posePrice < 0)) {
+      warn('Prix de la pose invalide : la valeur par défaut (5 000 FCFA) sera utilisée.');
+    }
     /* Paramètres divers */
     if (st.settings.company === undefined) warn('Informations de l\'entreprise absentes : les champs seront vides.');
     if (['system', 'light', 'dark'].indexOf(st.settings.theme) < 0) warn('Apparence invalide : le thème Système sera appliqué.');
@@ -3530,7 +3668,12 @@ async function validateBackupText(text, opts) {
           var nm = normalizeMockupObj(q.mockup);
           if (nm) mockupAddon = nm.net;
         }
-        var badTotal = q.total != null && isFinite(Number(q.total)) && Math.abs(Number(q.total) - (sumAmount + mockupAddon)) > 0.5;
+        var poseAddon = 0;
+        if (backupIsPlainObject(q.pose)) {
+          var np = normalizePoseObj(q.pose);
+          if (np) poseAddon = np.net;
+        }
+        var badTotal = q.total != null && isFinite(Number(q.total)) && Math.abs(Number(q.total) - (sumAmount + mockupAddon + poseAddon)) > 0.5;
         var badSurface = q.totalSurface != null && isFinite(Number(q.totalSurface)) && Math.abs(Number(q.totalSurface) - sumSurface) > 0.002;
         var badQty = q.totalQty != null && isFinite(Number(q.totalQty)) && Math.abs(Number(q.totalQty) - sumQty) > 0.001;
         if (badTotal || badSurface || badQty) inconsistentQuotes.push(nq.number || ('position ' + (i + 1)));
@@ -3607,6 +3750,7 @@ async function validateBackupText(text, opts) {
         return { id: t.id, label: t.label, value: norm.settings.rates[t.id] };
       }),
       mockupPrice: norm.settings.mockupPrice,
+      posePrice: norm.settings.posePrice,
       quotesCount: norm.quotes.length,
       quotesTotal: Math.round(quotesTotal),
       quotesSurface: round3(quotesSurface),
@@ -3648,6 +3792,7 @@ var BacheCore = {
   BACHE_TYPES: BACHE_TYPES,
   DEFAULT_RATES: DEFAULT_RATES,
   DEFAULT_MOCKUP_PRICE: DEFAULT_MOCKUP_PRICE,
+  DEFAULT_POSE_PRICE: DEFAULT_POSE_PRICE,
   TYPE_BY_ID: TYPE_BY_ID,
   money: money,
   moneyShort: moneyShort,
@@ -3679,6 +3824,7 @@ var BacheCore = {
   rateOf: rateOf,
   lineAmount: lineAmount,
   computeMockupPricing: computeMockupPricing,
+  computePosePricing: computePosePricing,
   buildDocModel: buildDocModel,
   sanitizeFilePart: sanitizeFilePart,
   exportFileName: exportFileName,
@@ -3719,7 +3865,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
   'use strict';
 
   var C = window.BacheCore;
-  var DESKTOP_APP_VERSION = '2.2.1';
+  var DESKTOP_APP_VERSION = '2.2.2';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var state;
@@ -3735,6 +3881,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
   function normNumStr(v) { return String(v).replace('.', ','); }
 
   var ICON_EDIT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var ICON_EYE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
   var ICON_TRASH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
   var ICON_LOGO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m3 16 5-4 4 3 3-2 6 5"/></svg>';
   var ICON_STAMP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 6H8l1-6Z"/><path d="M6 9h12v3.5H6z"/><path d="M5 12.5h14l1 8H4l1-8Z"/><path d="M9 17h6"/></svg>';
@@ -4725,6 +4872,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     else state.quotes.unshift(q);
     state.quote.savedAt = q.savedAt;
     state.quote.createdAt = q.createdAt;
+    state.quote.pdfPath = q.pdfPath || '';
     saveNow();
     if (!opts.silent) {
       toast(idx >= 0 ? 'Devis mis à jour dans l\'historique.' : 'Devis enregistré dans l\'historique.', 'ok',
@@ -4759,7 +4907,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     });
     state.quote = {
       id: q.id, number: q.number, date: q.date, client: q.client,
-      createdAt: q.createdAt, savedAt: q.savedAt
+      createdAt: q.createdAt, savedAt: q.savedAt, pdfPath: q.pdfPath || ''
     };
     editingId = null;
     $('#btnAddLine span').textContent = 'Ajouter au devis';
@@ -4781,6 +4929,27 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     saveNow();
     renderHistory();
     toast('Devis supprimé de l\'historique.', 'ok');
+  }
+
+  async function openQuotePdfFromHistory(id) {
+    var q = quoteById(id);
+    if (!q) return;
+    if (!q.pdfPath) {
+      toast('Aucun fichier PDF enregistré pour ce devis. Exportez-le d\'abord en PDF.', 'err');
+      return;
+    }
+    if (storageBridge.kind !== 'tauri' || typeof storageBridge.openExistingPdf !== 'function') {
+      toast('L\'ouverture directe du fichier PDF enregistré n\'est disponible que dans l\'application Windows.', 'err');
+      return;
+    }
+    try {
+      var res = await storageBridge.openExistingPdf(q.pdfPath);
+      if (!res || !res.opened) {
+        toast((res && res.message) || 'Le fichier PDF enregistré est introuvable.', 'err');
+      }
+    } catch (err) {
+      toast((err && err.message) ? err.message : 'Impossible d\'ouvrir le fichier PDF existant.', 'err');
+    }
   }
 
   function filteredHistoryQuotes() {
@@ -4869,6 +5038,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
         + ' · ' + escHtml(C.dateTimeFr(q.createdAt)) + '</div></div>'
         + '<div class="hi-total"><strong>' + C.money(q.total) + '</strong><span>Total</span></div>'
         + '<div class="hi-actions">'
+        + '<button class="icon-btn sm" type="button" data-act="view-pdf" data-id="' + escHtml(q.id) + '" title="Visualiser le PDF" aria-label="Visualiser le PDF du devis ' + escHtml(q.number) + '">' + ICON_EYE + '</button>'
         + '<button class="btn" type="button" data-act="open" data-id="' + escHtml(q.id) + '">Ouvrir</button>'
         + '<button class="btn" type="button" data-act="pdf" data-id="' + escHtml(q.id) + '">PDF</button>'
         + '<button class="btn btn-ghost" type="button" data-act="del" data-id="' + escHtml(q.id) + '">Supprimer</button>'
@@ -5048,6 +5218,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       mpInp.classList.remove('is-invalid');
     }
     if (mpErr) { mpErr.textContent = ''; mpErr.hidden = true; }
+    var ppInp = $('#ratePosePrice');
+    var ppErr = $('#ratePoseError');
+    if (ppInp) {
+      var ppVal = state.settings.posePrice != null ? state.settings.posePrice : C.DEFAULT_POSE_PRICE;
+      ppInp.value = String(ppVal);
+      ppInp.classList.remove('is-invalid');
+    }
+    if (ppErr) { ppErr.textContent = ''; ppErr.hidden = true; }
   }
   function renderCompanyFields() {
     var co = state.settings.company;
@@ -5142,22 +5320,39 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       save();
     });
   }
+  if ($('#ratePosePrice')) {
+    $('#ratePosePrice').addEventListener('input', function () {
+      var inp = this;
+      var errEl = $('#ratePoseError');
+      var res = C.computePosePricing(inp.value, 1, 0);
+      if (!res.ok) {
+        inp.classList.add('is-invalid');
+        if (errEl) { errEl.textContent = res.error; errEl.hidden = false; }
+        return;
+      }
+      inp.classList.remove('is-invalid');
+      if (errEl) { errEl.textContent = ''; errEl.hidden = true; }
+      state.settings.posePrice = res.unitPrice;
+      save();
+    });
+  }
 
   $('#btnResetRates').addEventListener('click', async function () {
     var ok = await askConfirm({
       title: 'Restaurer les tarifs par défaut',
-      message: 'Les cinq tarifs personnalisés (3 000 à 5 000 FCFA/m²) ainsi que le prix de la maquette (5 000 FCFA) seront restaurés par défaut. Les lignes du devis seront recalculées.',
+      message: 'Les cinq tarifs personnalisés (3 000 à 5 000 FCFA/m²), le prix de la maquette (5 000 FCFA) et le prix de la pose (5 000 FCFA) seront restaurés par défaut. Les lignes du devis seront recalculées.',
       confirmLabel: 'Restaurer'
     });
     if (!ok) return;
     state.settings.rates = Object.assign({}, C.DEFAULT_RATES);
     state.settings.mockupPrice = C.DEFAULT_MOCKUP_PRICE;
+    state.settings.posePrice = C.DEFAULT_POSE_PRICE;
     saveNow();
     renderRates();
     renderTypeSelect();
     updatePreview();
     renderLines();
-    toast('Tarifs et prix de la maquette restaurés par défaut.', 'ok');
+    toast('Tarifs et frais fixes restaurés par défaut.', 'ok');
   });
 
   $$('input[name="themePref"]').forEach(function (r) {
@@ -5343,7 +5538,6 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     var discOut = $('#exportMockupDiscountAmount');
     var netOut = $('#exportMockupNet');
     var errEl = $('#exportMockupError');
-    var btn = $('#btnDoExport');
     if (!priceInp || !discInp) return { ok: true, price: C.DEFAULT_MOCKUP_PRICE, discountPct: 0, discount: 0, net: C.DEFAULT_MOCKUP_PRICE };
     priceInp.classList.remove('is-invalid');
     discInp.classList.remove('is-invalid');
@@ -5354,16 +5548,52 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       if (discOut) discOut.textContent = '-';
       if (netOut) netOut.textContent = '-';
       if (errEl) { errEl.textContent = res.error; errEl.hidden = false; }
-      if (btn) btn.disabled = true;
       return res;
     }
     if (errEl) { errEl.textContent = ''; errEl.hidden = true; }
     if (discOut) discOut.textContent = C.money(res.discount);
     if (netOut) netOut.textContent = C.money(res.net);
-    if (btn) btn.disabled = false;
     return res;
   }
-  function showExportDialog(context, billedTo, status, mockupInit) {
+  function updateExportPosePreview() {
+    var priceInp = $('#exportPosePrice');
+    var qtyInp = $('#exportPoseQty');
+    var discInp = $('#exportPoseDiscount');
+    var grossOut = $('#exportPoseGross');
+    var discOut = $('#exportPoseDiscountAmount');
+    var netOut = $('#exportPoseNet');
+    var errEl = $('#exportPoseError');
+    if (!priceInp || !qtyInp || !discInp) {
+      return { ok: true, unitPrice: C.DEFAULT_POSE_PRICE, qty: 1, gross: C.DEFAULT_POSE_PRICE, discountPct: 0, discount: 0, net: C.DEFAULT_POSE_PRICE };
+    }
+    priceInp.classList.remove('is-invalid');
+    qtyInp.classList.remove('is-invalid');
+    discInp.classList.remove('is-invalid');
+    var res = C.computePosePricing(priceInp.value, qtyInp.value, discInp.value);
+    if (!res.ok) {
+      if (res.field === 'qty') qtyInp.classList.add('is-invalid');
+      else if (res.field === 'discount') discInp.classList.add('is-invalid');
+      else priceInp.classList.add('is-invalid');
+      if (grossOut) grossOut.textContent = '-';
+      if (discOut) discOut.textContent = '-';
+      if (netOut) netOut.textContent = '-';
+      if (errEl) { errEl.textContent = res.error; errEl.hidden = false; }
+      return res;
+    }
+    if (errEl) { errEl.textContent = ''; errEl.hidden = true; }
+    if (grossOut) grossOut.textContent = C.money(res.gross);
+    if (discOut) discOut.textContent = C.money(res.discount);
+    if (netOut) netOut.textContent = C.money(res.net);
+    return res;
+  }
+  function updateExportExtrasPreview() {
+    var mockup = updateExportMockupPreview();
+    var pose = updateExportPosePreview();
+    var btn = $('#btnDoExport');
+    if (btn) btn.disabled = !(mockup.ok && pose.ok);
+    return { mockup: mockup, pose: pose };
+  }
+  function showExportDialog(context, billedTo, status, mockupInit, poseInit) {
     exportContext = context;
     $('#exportBilledTo').value = billedTo || '';
     /* Préremplissage uniquement si le devis porte réellement l'information,
@@ -5374,7 +5604,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     var initPct = (mockupInit && mockupInit.discountPct != null) ? mockupInit.discountPct : 0;
     if ($('#exportMockupPrice')) $('#exportMockupPrice').value = String(initPrice);
     if ($('#exportMockupDiscount')) $('#exportMockupDiscount').value = String(initPct);
-    updateExportMockupPreview();
+    var defaultPp = state.settings.posePrice != null ? state.settings.posePrice : C.DEFAULT_POSE_PRICE;
+    var initPosePrice = (poseInit && poseInit.unitPrice != null) ? poseInit.unitPrice : defaultPp;
+    var initPoseQty = (poseInit && poseInit.qty != null) ? poseInit.qty : 1;
+    var initPosePct = (poseInit && poseInit.discountPct != null) ? poseInit.discountPct : 0;
+    if ($('#exportPosePrice')) $('#exportPosePrice').value = String(initPosePrice);
+    if ($('#exportPoseQty')) $('#exportPoseQty').value = String(initPoseQty);
+    if ($('#exportPoseDiscount')) $('#exportPoseDiscount').value = String(initPosePct);
+    updateExportExtrasPreview();
     updateExportFilename();
     updateExportWarning();
     var dlg = $('#exportDialog');
@@ -5386,17 +5623,20 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       toast('Ajoutez au moins une bâche au devis avant d\'exporter.', 'err');
       return;
     }
-    showExportDialog({ type: 'current', id: null }, state.quote.client, state.quote.clientStatus, null);
+    showExportDialog({ type: 'current', id: null }, state.quote.client, state.quote.clientStatus, null, null);
   }
   function openExportForArchive(id) {
     var q = quoteById(id);
     if (!q) return;
-    showExportDialog({ type: 'archive', id: id }, q.client, q.clientStatus, q.mockup || null);
+    showExportDialog({ type: 'archive', id: id }, q.client, q.clientStatus, q.mockup || null, q.pose || null);
   }
   $('#btnExport').addEventListener('click', openExport);
   $('#exportBilledTo').addEventListener('input', updateExportFilename);
-  if ($('#exportMockupPrice')) $('#exportMockupPrice').addEventListener('input', updateExportMockupPreview);
-  if ($('#exportMockupDiscount')) $('#exportMockupDiscount').addEventListener('input', updateExportMockupPreview);
+  if ($('#exportMockupPrice')) $('#exportMockupPrice').addEventListener('input', updateExportExtrasPreview);
+  if ($('#exportMockupDiscount')) $('#exportMockupDiscount').addEventListener('input', updateExportExtrasPreview);
+  if ($('#exportPosePrice')) $('#exportPosePrice').addEventListener('input', updateExportExtrasPreview);
+  if ($('#exportPoseQty')) $('#exportPoseQty').addEventListener('input', updateExportExtrasPreview);
+  if ($('#exportPoseDiscount')) $('#exportPoseDiscount').addEventListener('input', updateExportExtrasPreview);
   $('#btnDoExport').addEventListener('click', function () {
     var btn = this;
     var original = btn.innerHTML;
@@ -5408,11 +5648,20 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       $('#exportClientStatus').focus();
       return;
     }
-    var pricing = updateExportMockupPreview();
+    var extras = updateExportExtrasPreview();
+    var pricing = extras.mockup;
     if (!pricing.ok) {
       toast(pricing.error, 'err');
       if (pricing.field === 'discount' && $('#exportMockupDiscount')) $('#exportMockupDiscount').focus();
       else if ($('#exportMockupPrice')) $('#exportMockupPrice').focus();
+      return;
+    }
+    var posePricing = extras.pose;
+    if (!posePricing.ok) {
+      toast(posePricing.error, 'err');
+      if (posePricing.field === 'qty' && $('#exportPoseQty')) $('#exportPoseQty').focus();
+      else if (posePricing.field === 'discount' && $('#exportPoseDiscount')) $('#exportPoseDiscount').focus();
+      else if ($('#exportPosePrice')) $('#exportPosePrice').focus();
       return;
     }
     var mockupSnap = {
@@ -5420,6 +5669,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       discountPct: pricing.discountPct,
       discount: pricing.discount,
       net: pricing.net
+    };
+    var poseSnap = {
+      unitPrice: posePricing.unitPrice,
+      qty: posePricing.qty,
+      gross: posePricing.gross,
+      discountPct: posePricing.discountPct,
+      discount: posePricing.discount,
+      net: posePricing.net
     };
     btn.disabled = true;
     btn.textContent = 'Génération…';
@@ -5432,7 +5689,8 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
           var doc = C.docFromArchive(q, state.settings.logo, state.settings.stamp, {
             client: billedTo,
             clientStatus: status,
-            mockup: mockupSnap
+            mockup: mockupSnap,
+            pose: poseSnap
           });
           out = {
             bytes: C.buildPdf(doc),
@@ -5440,7 +5698,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
             mime: 'application/pdf'
           };
         } else {
-          out = C.buildExport(state, { client: billedTo, clientStatus: status, mockup: mockupSnap });
+          out = C.buildExport(state, { client: billedTo, clientStatus: status, mockup: mockupSnap, pose: poseSnap });
         }
         var res = await deliverFile(out.bytes, out.fileName, out.mime);
         if (res && res.canceled) {
@@ -5450,8 +5708,25 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
         var dlg = $('#exportDialog');
         if (dlg.open) dlg.close();
         toast('PDF téléchargé : ' + ((res && res.fileName) || out.fileName), 'ok');
-        if (exportContext.type !== 'archive') {
-          saveCurrentQuote({ silent: true, skipClosedPrompt: true, clientStatus: status, mockup: mockupSnap });
+        var savedPdfPath = (res && res.path) ? String(res.path) : '';
+        if (exportContext.type === 'archive') {
+          if (savedPdfPath) {
+            var qArch = quoteById(exportContext.id);
+            if (qArch && qArch.pdfPath !== savedPdfPath) {
+              qArch.pdfPath = savedPdfPath;
+              saveNow();
+            }
+          }
+        } else {
+          if (savedPdfPath) state.quote.pdfPath = savedPdfPath;
+          saveCurrentQuote({
+            silent: true,
+            skipClosedPrompt: true,
+            clientStatus: status,
+            mockup: mockupSnap,
+            pose: poseSnap,
+            pdfPath: savedPdfPath || state.quote.pdfPath || ''
+          });
         }
       } catch (err) {
         console.error(err);
@@ -5459,7 +5734,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       } finally {
         btn.disabled = false;
         btn.innerHTML = original;
-        updateExportMockupPreview();
+        updateExportExtrasPreview();
       }
     }, 40);
   });
@@ -5679,6 +5954,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
         return '<span class="bs-chip">' + escHtml(r.label) + ' ' + escHtml(C.money(r.value)) + '</span>';
       }).join('')
       + '<span class="bs-chip">Maquette ' + escHtml(C.money(sum.mockupPrice != null ? sum.mockupPrice : C.DEFAULT_MOCKUP_PRICE)) + '</span>'
+      + '<span class="bs-chip">Pose ' + escHtml(C.money(sum.posePrice != null ? sum.posePrice : C.DEFAULT_POSE_PRICE)) + '</span>'
       + '</div></div>';
     html += '</div>';
     return html;
@@ -6373,7 +6649,8 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
     var id = btn.dataset.id;
-    if (btn.dataset.act === 'open') loadArchivedQuote(id);
+    if (btn.dataset.act === 'view-pdf') openQuotePdfFromHistory(id);
+    else if (btn.dataset.act === 'open') loadArchivedQuote(id);
     else if (btn.dataset.act === 'pdf') openExportForArchive(id);
     else if (btn.dataset.act === 'del') deleteArchivedQuote(id);
   });
@@ -6506,6 +6783,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     results.push({ test: 'maquette remise < 0 % refusée', surface: '', montant: '', attendu: 'refusé', source: mpPctLo.error || '', ok: !mpPctLo.ok });
     var mpNaN = C.computeMockupPricing('abc', 0);
     results.push({ test: 'maquette non numérique refusée', surface: '', montant: '', attendu: 'refusé', source: mpNaN.error || '', ok: !mpNaN.ok });
+
+    /* Prix de la pose, quantité et remises */
+    var ppDef = C.computePosePricing(C.DEFAULT_POSE_PRICE, 1, 0);
+    results.push({ test: 'pose défaut 5000 × 1 / 0 %', surface: ppDef.gross, montant: ppDef.net, attendu: '5000 FCFA', source: '', ok: ppDef.ok && ppDef.unitPrice === 5000 && ppDef.qty === 1 && ppDef.gross === 5000 && ppDef.net === 5000 });
+    var pp3 = C.computePosePricing(5000, 3, 10);
+    results.push({ test: 'pose 5000 × 3 remise 10 %', surface: pp3.gross, montant: pp3.net, attendu: '13500 FCFA', source: '', ok: pp3.ok && pp3.gross === 15000 && pp3.discount === 1500 && pp3.net === 13500 });
+    var ppZeroQty = C.computePosePricing(5000, 0, 0);
+    results.push({ test: 'pose quantité 0 refusée', surface: '', montant: '', attendu: 'refusé', source: ppZeroQty.error || '', ok: !ppZeroQty.ok });
 
     var allOk = results.every(function (r) { return r.ok; });
     if (window.console && console.table) console.table(results);
@@ -6662,6 +6947,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     addLine: function (line) { state.lines.push(line); saveNow(); renderLines(); },
     totals: quoteTotals,
     saveQuote: saveCurrentQuote,
+    openQuotePdf: openQuotePdfFromHistory,
     getHistory: function () { return state.quotes; },
     getReports: function () { return state.reports; },
     generateReports: manualGenerateReports,

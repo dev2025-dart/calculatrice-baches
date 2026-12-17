@@ -2,6 +2,9 @@
 //! d'une sauvegarde à importer. Les octets exportés ne sont jamais transformés
 //! (le moteur PDF existant reste seul responsable de leur contenu).
 
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
@@ -27,6 +30,14 @@ pub struct ExportResult {
     pub path: Option<String>,
     pub file_name: Option<String>,
     pub bytes: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfOpenResult {
+    pub opened: bool,
+    pub exists: bool,
+    pub message: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -169,6 +180,7 @@ pub async fn export_file(app: AppHandle, request: ExportRequest) -> Result<Expor
 
     write_atomic_file(parent, &path, &request.bytes)?;
 
+    let final_path = path.to_string_lossy().to_string();
     let final_name = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -176,9 +188,81 @@ pub async fn export_file(app: AppHandle, request: ExportRequest) -> Result<Expor
         .unwrap_or(file_name);
     Ok(ExportResult {
         saved: true,
-        path: None,
+        path: Some(final_path),
         file_name: Some(final_name),
         bytes: request.bytes.len(),
+    })
+}
+
+fn validate_existing_pdf_path(raw_path: &str) -> Result<PathBuf, String> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err("Aucun chemin de fichier PDF n'est associé à ce devis.".to_string());
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.is_absolute() {
+        return Err("Chemin de fichier PDF invalide.".to_string());
+    }
+    let is_pdf = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("pdf"))
+        .unwrap_or(false);
+    if !is_pdf {
+        return Err("Seuls les fichiers PDF existants peuvent être ouverts.".to_string());
+    }
+    match std::fs::metadata(&path) {
+        Ok(meta) if meta.is_file() => Ok(path),
+        Ok(_) => Err("L'emplacement indiqué ne correspond pas à un fichier PDF.".to_string()),
+        Err(_) => Err("Le fichier PDF n'existe plus à l'emplacement enregistré.".to_string()),
+    }
+}
+
+fn open_pdf_with_system(path: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        Command::new("explorer.exe")
+            .arg(path)
+            .spawn()
+            .map_err(|err| format!("Impossible d'ouvrir le lecteur PDF Windows : {}", err))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(path)
+            .spawn()
+            .map_err(|err| format!("Impossible d'ouvrir le fichier PDF : {}", err))?;
+        return Ok(());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(path)
+            .spawn()
+            .map_err(|err| format!("Impossible d'ouvrir le fichier PDF : {}", err))?;
+        return Ok(());
+    }
+}
+
+/// Ouvre directement un fichier PDF déjà enregistré, sans jamais le recréer ni le modifier.
+#[tauri::command]
+pub async fn open_existing_pdf(path: String) -> Result<PdfOpenResult, String> {
+    let valid_path = match validate_existing_pdf_path(&path) {
+        Ok(p) => p,
+        Err(msg) => {
+            return Ok(PdfOpenResult {
+                opened: false,
+                exists: false,
+                message: Some(msg),
+            });
+        }
+    };
+    open_pdf_with_system(&valid_path)?;
+    Ok(PdfOpenResult {
+        opened: true,
+        exists: true,
+        message: None,
     })
 }
 
@@ -268,5 +352,33 @@ mod tests {
             sanitize_label("Document\x00 PDF", "Fichier"),
             "Document PDF"
         );
+    }
+
+    #[test]
+    fn validate_existing_pdf_rejects_missing_relative_and_non_pdf() {
+        assert!(validate_existing_pdf_path("").is_err());
+        assert!(validate_existing_pdf_path("relative.pdf").is_err());
+
+        let base = std::env::temp_dir().join(format!(
+            "bachecalc_pdf_open_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+
+        let missing_pdf = base.join("absent.pdf");
+        assert!(validate_existing_pdf_path(missing_pdf.to_str().unwrap()).is_err());
+        assert!(!missing_pdf.exists());
+
+        let txt_file = base.join("note.txt");
+        std::fs::write(&txt_file, b"hello").unwrap();
+        assert!(validate_existing_pdf_path(txt_file.to_str().unwrap()).is_err());
+
+        let ok_pdf = base.join("devis.pdf");
+        std::fs::write(&ok_pdf, b"%PDF-1.4\n").unwrap();
+        let validated = validate_existing_pdf_path(ok_pdf.to_str().unwrap()).unwrap();
+        assert_eq!(validated, ok_pdf);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
