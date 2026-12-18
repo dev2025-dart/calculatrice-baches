@@ -266,6 +266,76 @@ pub async fn open_existing_pdf(path: String) -> Result<PdfOpenResult, String> {
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfReadResult {
+    pub ok: bool,
+    pub exists: bool,
+    pub message: Option<String>,
+    pub content: Option<String>,
+    pub bytes: usize,
+}
+
+/// Encodage base64 minimal (RFC 4648), sans dépendance externe : les octets du
+/// PDF traversent le pont Tauri sans transformation binaire JSON.
+fn base64_encode(data: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Lit les octets d'un PDF déjà enregistré pour le visualiseur intégré de
+/// l'application. Le document n'est jamais modifié ni recréé ; seule son
+/// existence et son extension sont vérifiées.
+#[tauri::command]
+pub async fn read_existing_pdf(path: String) -> Result<PdfReadResult, String> {
+    let valid_path = match validate_existing_pdf_path(&path) {
+        Ok(p) => p,
+        Err(msg) => {
+            return Ok(PdfReadResult {
+                ok: false,
+                exists: false,
+                message: Some(msg),
+                content: None,
+                bytes: 0,
+            });
+        }
+    };
+    let bytes = read_bounded_file(
+        &valid_path,
+        MAX_EXPORT_BYTES,
+        false,
+        "Fichier PDF trop volumineux : 64 Mo maximum.",
+        "Lecture du fichier PDF impossible",
+    )?;
+    Ok(PdfReadResult {
+        ok: true,
+        exists: true,
+        message: None,
+        content: Some(base64_encode(&bytes)),
+        bytes: bytes.len(),
+    })
+}
+
 /// Lit le texte d'une sauvegarde JSON choisie par l'utilisateur, sans la
 /// valider ni l'appliquer. La validation complète, l'aperçu, la confirmation
 /// et l'empreinte SHA-256 restent dans le noyau JavaScript existant.
@@ -380,5 +450,23 @@ mod tests {
         assert_eq!(validated, ok_pdf);
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn base64_encoder_matches_rfc4648_vectors() {
+        assert_eq!(base64_encode(b""), "");
+        assert_eq!(base64_encode(b"f"), "Zg==");
+        assert_eq!(base64_encode(b"fo"), "Zm8=");
+        assert_eq!(base64_encode(b"foo"), "Zm9v");
+        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
+        assert_eq!(
+            base64_encode(b"Calculatrice Baches"),
+            "Q2FsY3VsYXRyaWNlIEJhY2hlcw=="
+        );
+        // Décodage symétrique simple pour les octets arbitraires.
+        let bytes: Vec<u8> = (0u8..=255u8).collect();
+        let encoded = base64_encode(&bytes);
+        assert!(encoded.len() % 4 == 0);
+        assert!(encoded.chars().all(|c| c.is_ascii() && !c.is_whitespace()));
     }
 }

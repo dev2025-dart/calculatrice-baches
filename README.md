@@ -2,7 +2,7 @@
 
 Application Windows de bureau (Tauri v2 + Rust + interface HTML autonome) pour le calcul de surfaces/tarifs de bâches, l'archivage de devis, les rapports mensuels et l'export PDF **100 % hors ligne**.
 
-Version actuelle : **2.2.2** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
+Version actuelle : **2.2.3** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
 
 ## 1. Principes de fonctionnement et protection des données
 
@@ -38,11 +38,13 @@ tauri-v2/
     bache-storage-adapter.test.js   Tests Node de l'adaptateur (17 tests)
     bache-updater.js                Prototype du coordinateur de mise à jour Tauri Updater v2
     bache-updater.test.js           Tests Node du mécanisme de mise à jour (simulations)
+    bache-quote-pdf.test.js         Tests Node métier, dimensions, modèles PDF, couleurs, parseur (13 tests)
     check-publish-safety.js         Vérification locale avant publication GitHub
   src/
     index.html                      Interface HTML/CSS/JS autonome avec adaptateur Tauri et dialogue de mise à jour
     bache-storage-adapter.js        Copie servie dans frontendDist
     bache-updater.js                Coordinateur de mise à jour Tauri Updater v2
+    vendor/pdfjs/                   PDF.js (Apache-2.0) + polices standard, embarqués pour le visualiseur hors ligne
   src-tauri/
     Cargo.toml / Cargo.lock         Dépendances Rust (tauri 2.13.1, tauri-plugin-dialog 2.9.0, tauri-plugin-updater 2.14.1, serde 1.0.230)
     tauri.conf.json                 Configuration fenêtre, CSP stricte, bundle NSIS, updater Minisign
@@ -56,6 +58,43 @@ tauri-v2/
       transfer.rs                   Export/import via dialogues natifs et assainissement des noms
       updater.rs                    Commandes `updater_check` / `updater_install` (HTTPS + Minisign)
 ```
+
+## 3 bis. Fonctionnalités V2.2.3
+
+- **Saisie naturelle des dimensions** : la valeur saisie correspond directement
+  à l'unité choisie (2 = 2 m, 1,5 = 1,5 m, 0,9 = 0,9 m ; 25 = 25 cm, 250 = 250 cm).
+  La conversion interne (m : valeur saisie ; cm : valeur saisie / 100) est
+  centralisée dans `dimensionToMeters` ; les anciennes lignes saisies avec la
+  règle des centièmes restent correctes (`lm`/`wm` font foi et l'entrée
+  affichée est reconstruite en mètres).
+- **Deux modèles PDF** : **Modèle 1 — Classique** (présentation actuelle) et
+  **Modèle 2 — Référence**, reproduction fidèle du document fourni
+  `Modèle 2 PDF.pdf` : en-tête société navy `#1e3a8a` (#0284c7), référence et
+  date à droite, bloc « Facturé à : », encadré Total / Déjà reçu /
+  SOLDE A PAYER, tableau `Désignations | Qte | PU | Montant` à bandeau navy,
+  filets `#cbd5e1`, pied « Merci pour votre confiance », police Helvetica
+  (métriques identiques à la référence), coordonnées et tailles mesurées dans
+  le fichier source. Les données variables (société, client, lignes, montants)
+  proviennent du modèle de document commun ; les champs absents de
+  l'application (description du devis, adresse/téléphone du client) ne sont
+  pas inventés : le bloc Description n'apparaît que si le devis en porte une.
+  Choix persistant dans **Paramètres > Exportation > Modèle PDF** (modèle 1 par
+  défaut) ; les deux modèles partagent les mêmes calculs.
+- **Couleurs PDF personnalisables** : **couleur principale** (textes et accents
+  colorés) et **couleur des fonds** (en-têtes, bandeaux, totaux). Chaque modèle
+  possède sa palette par défaut (modèle 1 : `#0070c0` ; modèle 2 : `#1e3a8a`)
+  et une personnalisation globale s'applique aux deux ; les neutres et
+  l'accent fixe du modèle 2 sont préservés. Contraste du texte sur fond calculé
+  automatiquement ; restauration des couleurs par défaut en un clic.
+- **Visualiseur PDF intégré (rendu fidèle)** : le document est rendu **dans
+  l'application** par PDF.js (embarqué hors ligne) à partir des **octets PDF
+  réellement produits** par le moteur d'export : l'aperçu est le PDF qui sera
+  enregistré, sans second système de rendu. Un PDF définitif déjà enregistré
+  est affiché tel quel s'il correspond au devis (empreinte `pdfFingerprint`) ;
+  sinon un aperçu est régénéré en mémoire, sans écraser le fichier définitif.
+  Aucun fichier temporaire sur disque. Navigation par pages, zoom, ajustement
+  largeur/page, actualisation, enregistrement. Bouton « Visualiser » de la vue
+  Standard et icône œil de l'historique. Aucun lecteur externe n'est ouvert.
 
 ## 4. Commandes de vérification et de compilation
 
@@ -74,6 +113,7 @@ Depuis `tauri-v2` (tests JavaScript et contrôle avant publication) :
 ```powershell
 node prototype/bache-storage-adapter.test.js
 node prototype/bache-updater.test.js
+node prototype/bache-quote-pdf.test.js
 node prototype/check-publish-safety.js
 ```
 
@@ -85,5 +125,6 @@ node prototype/check-publish-safety.js
 
 ## 6. Sécurité et mises à jour futures
 
-- CSP stricte (`default-src 'self'`, `script-src 'self'`, `connect-src 'self' ipc: http://ipc.localhost`, `object-src 'none'`, `frame-src 'none'`), `dragDropEnabled: false`, blocage Rust de navigation externe (`on_navigation`).
+- CSP stricte (`default-src 'self'`, `script-src 'self'`, `connect-src 'self' ipc: http://ipc.localhost`, `object-src 'none'`, `frame-src 'none'`, `font-src 'self' data: blob:`, `worker-src 'self' blob:`), `dragDropEnabled: false`, blocage Rust de navigation externe (`on_navigation`).
+- **Visualiseur PDF** : PDF.js `6.5.438` (licence Apache-2.0, fichier `src/vendor/pdfjs/LICENSE-pdfjs.txt`) et polices standard sont embarqués dans l'application ; aucun chargement réseau. La commande Rust `read_existing_pdf` lit un PDF définitif existant (chemin absolu, extension `.pdf`, fichier régulier, 64 Mo max) sans le modifier.
 - Les mises à jour utilisent `tauri-plugin-updater` v2 (`2.14.1`) uniquement sur clic explicite sur « Mise à jour », avec vérification cryptographique Minisign (`requireSignedVersion: true`) et consentement utilisateur préalable. Voir [ARCHITECTURE_MISES_A_JOUR.md](ARCHITECTURE_MISES_A_JOUR.md) et [RELEASE_PROCEDURE.md](RELEASE_PROCEDURE.md).

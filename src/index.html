@@ -626,6 +626,7 @@ dialog.sheet[open]{display:flex;flex-direction:column;animation:sheetIn .2s cubi
 dialog.sheet::backdrop{background:rgba(0,0,0,.42);backdrop-filter:blur(2px)}
 dialog.sheet-sm{width:min(480px,calc(100vw - 28px))}
 dialog.sheet-xs{width:min(420px,calc(100vw - 28px))}
+dialog.sheet-lg{width:min(900px,calc(100vw - 28px))}
 .sheet-head{
   display:flex;align-items:center;gap:12px;padding:16px 18px;
   border-bottom:1px solid var(--border);
@@ -702,6 +703,68 @@ dialog.sheet-xs{width:min(420px,calc(100vw - 28px))}
 }
 .export-mockup-preview strong{color:var(--text);font-weight:700}
 @media (max-width:460px){.export-fields,.export-mockup-grid,.export-pose-grid{grid-template-columns:1fr}}
+
+/* --- Paramètres PDF : modèle et couleurs --- */
+.pdf-model-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
+@media (max-width:560px){.pdf-model-grid{grid-template-columns:1fr}}
+.pdf-model-option{
+  display:flex;flex-direction:column;gap:4px;padding:12px 13px;
+  border:1px solid var(--border-2);border-radius:var(--r-md);background:var(--panel-2);
+  cursor:pointer;transition:border-color var(--dur),background var(--dur);
+}
+.pdf-model-option:hover{border-color:var(--accent)}
+.pdf-model-option input{margin:0}
+.pdf-model-option:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.pdf-model-name{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.pdf-model-desc{font-size:11.5px;color:var(--text-soft);line-height:1.45}
+.pdf-color-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.pdf-color-grid{grid-template-columns:1fr}}
+.pdf-color-grid .input-group{display:flex;align-items:center;gap:8px}
+.pdf-color-grid input[type="color"]{
+  width:38px;height:34px;padding:2px;border:1px solid var(--border-2);border-radius:var(--r-sm);
+  background:var(--panel);cursor:pointer;
+}
+.pdf-color-swatch{
+  display:flex;gap:10px;align-items:center;margin-top:10px;padding:9px 11px;
+  border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel-2);
+  font-size:12px;color:var(--text-soft);
+}
+.pdf-color-swatch .sw{width:26px;height:26px;border-radius:6px;border:1px solid var(--border-2);flex:0 0 26px}
+
+/* --- Visualiseur PDF intégré --- */
+.viewer-toolbar{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:10px 14px;border-bottom:1px solid var(--border);background:var(--panel-2);
+}
+.viewer-toolbar .btn{min-width:34px}
+.viewer-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.viewer-pagenav{font-size:12.5px;font-variant-numeric:tabular-nums;min-width:58px;text-align:center;color:var(--text-soft)}
+.viewer-zoom{font-size:12.5px;font-variant-numeric:tabular-nums;min-width:46px;text-align:center;color:var(--text-soft)}
+.viewer-body{
+  position:relative;overflow:auto;background:#3a3a40;
+  padding:18px;min-height:300px;display:flex;align-items:flex-start;justify-content:center;
+}
+.viewer-canvas-wrap{box-shadow:0 4px 24px rgba(0,0,0,.45)}
+.viewer-canvas-wrap canvas{display:block;background:#fff}
+.viewer-empty{
+  display:none;margin:auto;text-align:center;color:#dcdce0;font-size:13px;line-height:1.5;
+  max-width:420px;padding:30px;
+}
+.viewer-loading{
+  margin:auto;color:#dcdce0;font-size:13px;display:flex;gap:9px;align-items:center;
+}
+.viewer-loading::before{
+  content:"";width:15px;height:15px;border-radius:50%;
+  border:2px solid #dcdce0;border-top-color:transparent;animation:spinner .7s linear infinite;
+}
+@keyframes spinner{to{transform:rotate(360deg)}}
+.viewer-banner{
+  padding:8px 14px;font-size:12px;line-height:1.45;color:var(--text-soft);
+  background:var(--chip);border-top:1px solid var(--border);
+}
+.viewer-banner:not([hidden]){display:block}
+.viewer-banner.warn{color:#8a4b12;background:#fff3e2;border-color:#f0d9b8}
+.viewer-banner strong{font-weight:700}
 
 .notice{
   display:flex;gap:9px;margin-top:14px;padding:10px 12px;border-radius:var(--r-sm);
@@ -1132,6 +1195,10 @@ html.is-storage-blocked body>main{display:none}
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
               Exporter
             </button>
+            <button class="btn btn-ghost" id="btnViewer" type="button" title="Visualiser le devis dans l'application">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              Visualiser
+            </button>
           </div>
         </div>
       </div>
@@ -1251,6 +1318,54 @@ html.is-storage-blocked body>main{display:none}
           <span>Format A4, avec logo, coordonnées, tableau des bâches et total général.</span>
         </div>
       </div>
+
+      <h3 class="section-title">Modèle PDF</h3>
+      <p class="field-hint" style="margin-top:0">Un seul modèle actif à la fois. Le choix est conservé et appliqué aux prochaines prévisualisations et générations PDF.</p>
+      <div class="pdf-model-grid" id="pdfModelGrid">
+        <label class="pdf-model-option">
+          <input type="radio" name="pdfTemplate" value="1">
+          <span class="pdf-model-name">Modèle 1 — Classique</span>
+          <span class="pdf-model-desc">Présentation actuelle : en-tête centré, note technique rouge, maquette et frais de pose.</span>
+        </label>
+        <label class="pdf-model-option">
+          <input type="radio" name="pdfTemplate" value="2">
+          <span class="pdf-model-name">Modèle 2 — Référence</span>
+          <span class="pdf-model-desc">Présentation du document de référence fourni : en-têtes Désignations / Qte / PU / Montant et bandeau SOLDE A PAYER.</span>
+        </label>
+      </div>
+
+      <h3 class="section-title">Couleurs du document PDF</h3>
+      <p class="field-hint" style="margin-top:0">Couleur principale pour les textes et accents colorés ; couleur des fonds pour les en-têtes et bandeaux. Appliquées aux deux modèles et conservées après fermeture.</p>
+      <div class="pdf-color-grid">
+        <div class="field">
+          <label for="pdfColorPrimary">Couleur principale</label>
+          <div class="input-group">
+            <input type="color" id="pdfColorPrimary" value="#0070c0" aria-label="Couleur principale des textes et accents">
+            <input class="input" id="pdfColorPrimaryText" type="text" inputmode="text" autocomplete="off" value="#0070c0" maxlength="7" aria-describedby="pdfColorError">
+          </div>
+        </div>
+        <div class="field">
+          <label for="pdfColorBackground">Couleur des fonds</label>
+          <div class="input-group">
+            <input type="color" id="pdfColorBackground" value="#0070c0" aria-label="Couleur des fonds colorés">
+            <input class="input" id="pdfColorBackgroundText" type="text" inputmode="text" autocomplete="off" value="#0070c0" maxlength="7" aria-describedby="pdfColorError">
+          </div>
+        </div>
+      </div>
+      <div class="pdf-color-swatch" id="pdfColorPreview">
+        <span class="sw" id="pdfColorPreviewPrimary" style="background:#0070c0"></span>
+        <span>Texte et accents</span>
+        <span class="sw" id="pdfColorPreviewBackground" style="background:#0070c0"></span>
+        <span>Fonds colorés</span>
+      </div>
+      <p class="form-error" id="pdfColorError" role="alert" hidden></p>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px">
+        <button class="btn btn-ghost btn-sm" type="button" id="btnResetPdfColors">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          Restaurer les couleurs par défaut
+        </button>
+      </div>
+
       <div class="notice">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v4h1"/></svg>
         <div>Le PDF est généré entièrement sur votre appareil, sans connexion Internet ni bibliothèque externe. Le fichier obtenu est un véritable .pdf.</div>
@@ -1481,6 +1596,39 @@ html.is-storage-blocked body>main{display:none}
   </div>
 </dialog>
 
+<!-- ==================== VISUALISEUR PDF INTÉGRÉ ==================== -->
+<dialog class="sheet sheet-lg" id="pdfViewerDialog" aria-labelledby="pdfViewerTitle">
+  <div class="sheet-head">
+    <h2 id="pdfViewerTitle">Visualiser le devis</h2>
+    <span class="viewer-file" id="viewerFileLabel" style="font-size:11.5px;color:var(--muted)"></span>
+    <button class="icon-btn sm" type="button" data-close-dialog="pdfViewerDialog" aria-label="Fermer le visualiseur">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="viewer-toolbar">
+    <button class="btn btn-sm" id="viewerPrev" type="button" title="Page précédente" aria-label="Page précédente">‹</button>
+    <span class="viewer-pagenav" id="viewerPageInfo" aria-live="polite">1 / 1</span>
+    <button class="btn btn-sm" id="viewerNext" type="button" title="Page suivante" aria-label="Page suivante">›</button>
+    <span class="viewer-sep"></span>
+    <button class="btn btn-sm" id="viewerZoomOut" type="button" title="Zoom arrière" aria-label="Zoom arrière">−</button>
+    <span class="viewer-zoom" id="viewerZoomLabel">100 %</span>
+    <button class="btn btn-sm" id="viewerZoomIn" type="button" title="Zoom avant" aria-label="Zoom avant">+</button>
+    <button class="btn btn-sm" id="viewerFitWidth" type="button" title="Ajuster à la largeur" aria-label="Ajuster à la largeur">Largeur</button>
+    <button class="btn btn-sm" id="viewerFitPage" type="button" title="Ajuster à la page" aria-label="Ajuster à la page">Page</button>
+    <span class="viewer-sep"></span>
+    <button class="btn btn-sm" id="viewerRefresh" type="button" title="Actualiser l'aperçu" aria-label="Actualiser l'aperçu">Actualiser</button>
+    <button class="btn btn-primary btn-sm" id="viewerSave" type="button" title="Enregistrer le PDF">Enregistrer</button>
+  </div>
+  <div class="viewer-body" id="viewerBody">
+    <div class="viewer-loading" id="viewerLoading">Génération de l'aperçu…</div>
+    <div class="viewer-canvas-wrap" id="viewerCanvasWrap" hidden>
+      <canvas id="viewerCanvas" aria-label="Aperçu du PDF"></canvas>
+    </div>
+    <div class="viewer-empty" id="viewerEmpty"></div>
+  </div>
+  <div class="viewer-banner" id="viewerBanner" hidden></div>
+</dialog>
+
 <!-- ==================== AUTORISATION DE SUPPRESSION ==================== -->
 <dialog class="sheet sheet-xs" id="deleteQuoteDialog" aria-labelledby="deleteQuoteTitle">
   <div class="sheet-head">
@@ -1630,7 +1778,7 @@ html.is-storage-blocked body>main{display:none}
    ============================================================ */
 'use strict';
 
-var APP_VERSION = '2.2.2';
+var APP_VERSION = '2.2.3';
 var STORAGE_KEY = 'bachecalc.state.v2';
 var DEFAULT_MOCKUP_PRICE = 5000;
 var DEFAULT_POSE_PRICE = 5000;
@@ -1696,13 +1844,20 @@ var NF_M = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFra
 function numMeters(m) { return NF_M.format(Number(m) || 0); }
 
 /* ---------- Saisie et interprétation des dimensions ----------
-   Unité « cm » : valeur décimale classique (95 → 95 cm).
-   Unité « m »  : sans séparateur décimal, les deux derniers chiffres sont
-                  des centièmes de mètre, comme en logiciel de graphisme
-                  (200 → 2,00 m ; 280 → 2,80 m ; 95 → 0,95 m ; 1000 → 10,00 m).
-   Avec une virgule ou un point, la valeur est lue normalement (2,5 → 2,50 m). */
+   La valeur saisie correspond directement à l'unité choisie :
+   - Unité « cm » : 25 → 25 cm ; 90 → 90 cm ; 250 → 250 cm.
+   - Unité « m »  : 2 → 2 m ; 1,5 → 1,5 m ; 0,9 → 0,9 m.
+   La conversion interne est centralisée par dimensionToMeters :
+   - Mètres : valeur interne = valeur saisie.
+   - Centimètres : valeur interne = valeur saisie / 100.
+   Le résultat interne est toujours exprimé en mètres. */
 var MAX_DIM_M = 100;          /* limite existante : 100 m, soit 10 000 cm */
 var MIN_DIM_M = 0.01;         /* 1 cm */
+
+/* Conversion unique vers les mètres, pour toutes les interprétations. */
+function dimensionToMeters(value, unit) {
+  return unit === 'cm' ? Number(value) / 100 : Number(value);
+}
 
 function parseDimension(raw, unit) {
   var u = unit === 'cm' ? 'cm' : 'm';
@@ -1713,32 +1868,25 @@ function parseDimension(raw, unit) {
     if (!/^\d*[.,]\d*$/.test(s) || !/\d/.test(s)) return { ok: false, reason: 'invalid', unit: u, raw: s };
     var v = parseFloat(s.replace(',', '.'));
     if (!isFinite(v)) return { ok: false, reason: 'invalid', unit: u, raw: s };
-    return { ok: true, unit: u, value: v, meters: u === 'cm' ? v / 100 : v, mode: 'decimal', raw: s };
+    return { ok: true, unit: u, value: v, meters: dimensionToMeters(v, u), mode: 'decimal', raw: s };
   }
   if (!/^\d+$/.test(s)) return { ok: false, reason: 'invalid', unit: u, raw: s };
-  if (u === 'cm') {
-    var cm = parseInt(s, 10);
-    return { ok: true, unit: u, value: cm, meters: cm / 100, mode: 'plain', raw: s };
-  }
-  var digits = s.replace(/^0+(?=\d)/, '');
-  if (digits.length < 3) digits = ('000' + digits).slice(-3);
-  var whole = parseInt(digits.slice(0, -2), 10) || 0;
-  var frac = parseInt(digits.slice(-2), 10) || 0;
-  var meters = round3(whole + frac / 100);
-  return { ok: true, unit: u, value: meters, meters: meters, mode: 'hundredths', raw: s };
+  var n = parseInt(s, 10);
+  return { ok: true, unit: u, value: n, meters: dimensionToMeters(n, u), mode: 'plain', raw: s };
 }
 
 /* Représentation saisissable d'une valeur en mètres, pour un aller-retour
-   exact entre le formulaire et le devis (modification d'une ligne). */
+   exact entre le formulaire et le devis (modification d'une ligne).
+   La valeur affichée correspond toujours à l'unité choisie : 2 m → « 2 »,
+   1,5 m → « 1,5 », 0,9 m → « 0,9 », 25 cm → « 25 ». */
 function entryFromMeters(meters, unit) {
   var m = Number(meters) || 0;
   if (unit === 'cm') {
     var cm = round2(m * 100);
     return Math.abs(cm - Math.round(cm)) < 1e-9 ? String(Math.round(cm)) : numStr(cm).replace('.', ',');
   }
-  var hundredths = m * 100;
-  if (Math.abs(hundredths - Math.round(hundredths)) < 1e-9) return String(Math.round(hundredths));
-  return numStr(round3(m)).replace('.', ',');
+  var mm = round3(m);
+  return Math.abs(mm - Math.round(mm)) < 1e-9 ? String(Math.round(mm)) : numStr(mm).replace('.', ',');
 }
 
 function cleanText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
@@ -1753,8 +1901,8 @@ function dimText(line) {
 function lineMeters(line) {
   var lm = Number(line.lm);
   var wm = Number(line.wm);
-  if (!isFinite(lm) || lm <= 0) lm = line.lu === 'cm' ? Number(line.l) / 100 : Number(line.l);
-  if (!isFinite(wm) || wm <= 0) wm = line.hu === 'cm' ? Number(line.h) / 100 : Number(line.h);
+  if (!isFinite(lm) || lm <= 0) lm = dimensionToMeters(Number(line.l), line.lu);
+  if (!isFinite(wm) || wm <= 0) wm = dimensionToMeters(Number(line.h), line.hu);
   return { lm: isFinite(lm) ? lm : 0, wm: isFinite(wm) ? wm : 0 };
 }
 /* Dimension en mètres, format compact : 3m, 2,80m, 0,95m. */
@@ -1779,11 +1927,11 @@ function dimensionError(label, parsed, unit) {
     var reason = parsed ? parsed.reason : 'invalid';
     if (reason === 'empty') return 'Indiquez une ' + label + '.';
     if (reason === 'negative') return 'La ' + label + ' ne peut pas être négative.';
-    if (unit === 'cm') return 'La ' + label + ' doit être un nombre en centimètres (ex. : 95).';
-    return 'La ' + label + ' doit être un nombre (ex. : 200 pour 2,00 m, ou 2,5 pour 2,50 m).';
+    if (unit === 'cm') return 'La ' + label + ' doit être un nombre en centimètres (ex. : 90).';
+    return 'La ' + label + ' doit être un nombre en mètres (ex. : 2, 1,5 ou 0,9).';
   }
   if (parsed.meters <= 0) return 'La ' + label + ' doit être supérieure à 0.';
-  if (parsed.meters < MIN_DIM_M) return 'La ' + label + ' minimale est de 1 cm (soit 1 en centièmes de mètre).';
+  if (parsed.meters < MIN_DIM_M) return 'La ' + label + ' minimale est de 1 cm (soit 0,01 m).';
   if (parsed.meters > MAX_DIM_M) {
     return 'La ' + label + ' interprétée (' + numMeters(parsed.meters) + ' m) dépasse la limite de 100 m (10 000 cm). '
       + 'Saisie : ' + parsed.raw + ' ' + parsed.unit + '. Corrigez la valeur ou son unité.';
@@ -1916,8 +2064,8 @@ function normalizeArchivedQuote(raw) {
     var lu = l.lu === 'cm' ? 'cm' : 'm';
     var wu = l.hu === 'cm' ? 'cm' : 'm';
     var lm = Number(l.lm), wm = Number(l.wm);
-    if (!isFinite(lm) || lm <= 0) { var lRaw = parseDecimal(l.l); lm = isFinite(lRaw) ? (lu === 'cm' ? lRaw / 100 : lRaw) : NaN; }
-    if (!isFinite(wm) || wm <= 0) { var wRaw = parseDecimal(l.h); wm = isFinite(wRaw) ? (wu === 'cm' ? wRaw / 100 : wRaw) : NaN; }
+    if (!isFinite(lm) || lm <= 0) { var lRaw = parseDecimal(l.l); lm = isFinite(lRaw) ? dimensionToMeters(lRaw, lu) : NaN; }
+    if (!isFinite(wm) || wm <= 0) { var wRaw = parseDecimal(l.h); wm = isFinite(wRaw) ? dimensionToMeters(wRaw, wu) : NaN; }
     var surface = Number(l.surface);
     if (!isFinite(surface) || surface <= 0) {
       if (isFinite(lm) && isFinite(wm)) surface = round3(lm * wm); else return null;
@@ -1963,6 +2111,14 @@ function normalizeArchivedQuote(raw) {
     updatedAt: updatedAt,
     savedAt: stamp,
     pdfPath: typeof raw.pdfPath === 'string' && raw.pdfPath.trim() ? raw.pdfPath.trim() : '',
+    description: cleanText(raw.description).slice(0, 500),
+    pdfTemplate: (typeof raw.pdfTemplate === 'string' && PDF_TEMPLATES.some(function (t) { return t.id === raw.pdfTemplate; }))
+      ? raw.pdfTemplate : DEFAULT_PDF_TEMPLATE,
+    pdfColors: {
+      primary: normalizeHexColor(raw.pdfColors && raw.pdfColors.primary) || DEFAULT_PDF_COLORS.primary,
+      background: normalizeHexColor(raw.pdfColors && raw.pdfColors.background) || DEFAULT_PDF_COLORS.background
+    },
+    pdfFingerprint: typeof raw.pdfFingerprint === 'string' ? raw.pdfFingerprint : '',
     rates: raw.rates && typeof raw.rates === 'object' ? Object.assign({}, raw.rates) : {},
     lines: lines,
     mockup: mockup,
@@ -2057,6 +2213,28 @@ function normalizeState(raw) {
     var pp = Number(rs.posePrice);
     if (isFinite(pp) && pp >= 0) posePrice = Math.round(pp);
   }
+  var pdfTemplate = DEFAULT_PDF_TEMPLATE;
+  var templateOk = false;
+  PDF_TEMPLATES.forEach(function (tpl) { if (tpl.id === rs.pdfTemplate) templateOk = true; });
+  if (templateOk) pdfTemplate = rs.pdfTemplate;
+  var pdfColors = { primary: DEFAULT_PDF_COLORS.primary, background: DEFAULT_PDF_COLORS.background };
+  if (rs.pdfColors && typeof rs.pdfColors === 'object' && !Array.isArray(rs.pdfColors)) {
+    var pc = normalizeHexColor(rs.pdfColors.primary);
+    var bc = normalizeHexColor(rs.pdfColors.background);
+    if (pc) pdfColors.primary = pc;
+    if (bc) pdfColors.background = bc;
+  }
+  /* Personnalisation explicite : un état enregistré avant l'arrivée des
+     couleurs par modèle (pdfColorsCustom absent) n'est considéré comme
+     personnalisé que si ses couleurs diffèrent des palettes par défaut. */
+  var pdfColorsCustom;
+  if (typeof rs.pdfColorsCustom === 'boolean') pdfColorsCustom = rs.pdfColorsCustom;
+  else {
+    var def1 = templateDefaults('1'), def2 = templateDefaults('2');
+    var isDef1 = pdfColors.primary === def1.primary && pdfColors.background === def1.background;
+    var isDef2 = pdfColors.primary === def2.primary && pdfColors.background === def2.background;
+    pdfColorsCustom = !!(rs.pdfColors && !isDef1 && !isDef2);
+  }
 
   var quote = src.quote && typeof src.quote === 'object' ? src.quote : {};
   var dateISO = /^\d{4}-\d{2}-\d{2}$/.test(String(quote.date)) ? String(quote.date) : isoToday();
@@ -2064,6 +2242,7 @@ function normalizeState(raw) {
   var quoteId = cleanText(quote.id) || ('q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   var client = cleanText(quote.client);
   var clientStatus = normalizeClientStatus(quote.clientStatus);
+  var quoteDescription = cleanText(quote.description).slice(0, 500);
   /* Horodatage de création : conservé tel quel, sinon midi le jour du devis
      (évite de déplacer un ancien devis dans le mois courant). */
   var createdAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(quote.createdAt))
@@ -2088,11 +2267,11 @@ function normalizeState(raw) {
       var wm = Number(l.wm);
       if (!isFinite(lm) || lm <= 0) {
         var lRaw = parseDecimal(l.l);
-        lm = isFinite(lRaw) && lRaw > 0 ? (lu === 'cm' ? lRaw / 100 : lRaw) : NaN;
+        lm = isFinite(lRaw) && lRaw > 0 ? dimensionToMeters(lRaw, lu) : NaN;
       }
       if (!isFinite(wm) || wm <= 0) {
         var wRaw = parseDecimal(l.h);
-        wm = isFinite(wRaw) && wRaw > 0 ? (wu === 'cm' ? wRaw / 100 : wRaw) : NaN;
+        wm = isFinite(wRaw) && wRaw > 0 ? dimensionToMeters(wRaw, wu) : NaN;
       }
 
       var sfc = Number(l.surface);
@@ -2131,10 +2310,11 @@ function normalizeState(raw) {
   return {
     settings: {
       rates: rates, mockupPrice: mockupPrice, posePrice: posePrice, theme: theme,
+      pdfTemplate: pdfTemplate, pdfColors: pdfColors, pdfColorsCustom: pdfColorsCustom,
       company: company, logo: logo, stamp: stamp, counter: counter, memory: memory
     },
     lines: lines,
-    quote: { id: quoteId, number: number, date: dateISO, client: client, clientStatus: clientStatus, createdAt: createdAt, savedAt: savedAt, pdfPath: quotePdfPath },
+    quote: { id: quoteId, number: number, date: dateISO, client: client, clientStatus: clientStatus, description: quoteDescription, createdAt: createdAt, savedAt: savedAt, pdfPath: quotePdfPath },
     quotes: (Array.isArray(src.quotes) ? src.quotes : []).map(normalizeArchivedQuote).filter(Boolean),
     reports: (Array.isArray(src.reports) ? src.reports : []).map(normalizeReport).filter(Boolean)
   };
@@ -2241,6 +2421,8 @@ function buildDocModel(state, opts) {
     ? state.settings.posePrice
     : DEFAULT_POSE_PRICE;
   var pose = resolvePoseOpt(opts, fallbackPose, false);
+  var template = normalizeTemplateId((opts && opts.template) || (state && state.settings && state.settings.pdfTemplate));
+  var theme = resolvePdfTheme(state && state.settings, template);
   var linesSubtotal = Math.round(total);
   var grandTotal = linesSubtotal + (mockup ? mockup.net : 0) + (pose ? pose.net : 0);
 
@@ -2251,10 +2433,13 @@ function buildDocModel(state, opts) {
     number: state.quote.number,
     client: opts.client != null ? cleanText(opts.client) : (state.quote.client || ''),
     clientStatus: normalizeClientStatus(opts.clientStatus != null ? opts.clientStatus : state.quote.clientStatus),
+    description: opts.description != null ? cleanText(opts.description) : cleanText(state.quote.description),
     dateISO: state.quote.date,
     lines: rows,
     mockup: mockup,
     pose: pose,
+    template: template,
+    theme: theme,
     subtotal: grandTotal,
     total: grandTotal,
     totalSurface: round3(totalSurface),
@@ -2353,16 +2538,25 @@ function archiveQuote(state, stamp, opts) {
     pose = resolvePoseOpt(opts, fallbackPp, true);
   }
   var linesSubtotal = Math.round(total);
+  var pdfTemplate = normalizeTemplateId((opts && opts.pdfTemplate) || (state.settings && state.settings.pdfTemplate));
+  var effColors = effectivePdfColors(state.settings, pdfTemplate);
+  var pdfColors = { primary: effColors.primary, background: effColors.background };
+  var quoteLike = currentQuoteLike(state, opts);
+  var pdfFingerprint = pdfDataFingerprint(quoteLike, pdfTemplate, pdfColors);
   return {
     id: state.quote.id,
     number: state.quote.number,
     date: state.quote.date,
     client: state.quote.client || '',
     clientStatus: normalizeClientStatus(opts.clientStatus != null ? opts.clientStatus : state.quote.clientStatus),
+    description: opts.description != null ? cleanText(opts.description) : cleanText(state.quote.description),
     createdAt: state.quote.createdAt || ts,
     updatedAt: ts,
     savedAt: ts,
     pdfPath: typeof opts.pdfPath === 'string' && opts.pdfPath.trim() ? opts.pdfPath.trim() : (state.quote.pdfPath || ''),
+    pdfTemplate: pdfTemplate,
+    pdfColors: Object.assign({}, pdfColors),
+    pdfFingerprint: pdfFingerprint,
     rates: Object.assign({}, state.settings.rates),
     lines: lines,
     mockup: mockup,
@@ -2376,6 +2570,19 @@ function archiveQuote(state, stamp, opts) {
        on mémorise seulement s'il y en avait un, et on réutilise le logo courant. */
     logoUsed: !!state.settings.logo,
     logo: null
+  };
+}
+
+/* Devis courant (état + lignes) sous une forme comparable à un devis archivé,
+   pour le calcul de l'empreinte PDF (visualiseur intégré). */
+function currentQuoteLike(state, opts) {
+  return {
+    number: state.quote.number,
+    date: state.quote.date,
+    client: state.quote.client || '',
+    clientStatus: state.quote.clientStatus || '',
+    description: (opts && opts.description != null) ? cleanText(opts.description) : cleanText(state.quote.description),
+    lines: state.lines
   };
 }
 
@@ -2416,6 +2623,14 @@ function docFromArchive(q, logo, stamp, opts) {
   var subtotal = (hasMockupOverride || hasPoseOverride)
     ? (baseLinesTotal + (mockup ? mockup.net : 0) + (pose ? pose.net : 0))
     : rawTotal;
+  var template = normalizeTemplateId(opts.template);
+  /* Couleurs effectives : soit fournies explicitement (archive/aperçu),
+     soit celles par défaut du modèle. */
+  var themeColors = null;
+  if (opts.pdfColors && (opts.pdfColors.primary || opts.pdfColors.background)) {
+    themeColors = { primary: opts.pdfColors.primary, background: opts.pdfColors.background };
+  }
+  var theme = resolvePdfTheme(themeColors, template);
   return {
     company: q.company || {},
     logo: q.logoUsed ? (logo || q.logo || null) : null,
@@ -2423,10 +2638,13 @@ function docFromArchive(q, logo, stamp, opts) {
     number: q.number,
     client: opts.client != null ? cleanText(opts.client) : (q.client || ''),
     clientStatus: normalizeClientStatus(opts.clientStatus != null ? opts.clientStatus : q.clientStatus),
+    description: opts.description != null ? cleanText(opts.description) : cleanText(q.description),
     dateISO: q.date,
     lines: rows,
     mockup: mockup,
     pose: pose,
+    template: template,
+    theme: theme,
     subtotal: Math.round(subtotal),
     total: Math.round(subtotal),
     totalSurface: Number(q.totalSurface) || 0,
@@ -2626,7 +2844,10 @@ var PDF_REG = [250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,5
 var PDF_BOLD = [250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444,394,220,394,520];
 var PDF_ITALIC = [250,333,420,500,500,833,778,214,333,333,500,675,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,675,675,675,500,920,611,611,667,722,611,611,722,722,333,444,667,556,833,667,722,611,722,611,500,556,722,611,833,611,556,556,389,278,389,422,500,333,500,500,444,500,444,278,500,500,278,278,444,278,722,500,500,500,500,389,389,278,500,444,667,444,444,389,400,275,400,541];
 var PDF_BOLDITALIC = [250,389,555,500,500,833,778,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,832,667,667,667,722,667,667,722,778,389,500,667,611,889,722,722,611,722,667,556,611,722,667,889,667,611,611,333,278,333,570,500,333,500,500,444,500,444,333,500,556,278,278,500,278,778,556,500,500,500,389,389,278,556,444,667,500,500,444,348,220,348,570];
+var PDF_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+var PDF_HELVB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
 var PDF_FONT_TABLE = { regular: PDF_REG, bold: PDF_BOLD, italic: PDF_ITALIC, bolditalic: PDF_BOLDITALIC };
+var PDF_HELV_TABLE = { regular: PDF_HELV, bold: PDF_HELVB, italic: PDF_HELV, bolditalic: PDF_HELVB };
 var PDF_BASE_FONT = {
   regular: 'Times-Roman',
   bold: 'Times-Bold',
@@ -2647,14 +2868,16 @@ var PDF_WINANSI = {
   '\u00a0':160,'\u202f':160,'\u2009':160
 };
 
-function pdfWidth(text, size, style) {
-  var table = PDF_FONT_TABLE[style] || PDF_REG;
+function pdfWidth(text, size, style, family) {
+  var tables = family === 'helvetica' ? PDF_HELV_TABLE : PDF_FONT_TABLE;
+  var table = tables[style] || tables.regular;
   var total = 0;
   var s = String(text == null ? '' : text);
   for (var i = 0; i < s.length; i++) {
     var ch = s[i];
     var code = ch.charCodeAt(0);
     if (code < 32) continue;
+    if (ch === '\u00a0' || ch === '\u202f' || ch === '\u2009') { total += table[0]; continue; }
     if (code < 127) { total += table[code - 32]; continue; }
     var base = PDF_ACCENTS[ch];
     if (base && base.length === 2) total += table[base.charCodeAt(0) - 32] + table[base.charCodeAt(1) - 32];
@@ -2677,29 +2900,29 @@ function pdfEscape(str) {
   return out;
 }
 
-function wrapText(text, maxWidth, size, style) {
+function wrapText(text, maxWidth, size, style, family) {
   var words = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
   var lines = [], cur = '';
   for (var i = 0; i < words.length; i++) {
     var test = cur ? cur + ' ' + words[i] : words[i];
-    if (!cur || pdfWidth(test, size, style) <= maxWidth) cur = test;
+    if (!cur || pdfWidth(test, size, style, family) <= maxWidth) cur = test;
     else { lines.push(cur); cur = words[i]; }
   }
   if (cur) lines.push(cur);
   return lines.length ? lines : [''];
 }
 
-function truncateTo(text, maxWidth, size, style) {
+function truncateTo(text, maxWidth, size, style, family) {
   var s = String(text == null ? '' : text);
-  if (pdfWidth(s, size, style) <= maxWidth) return s;
+  if (pdfWidth(s, size, style, family) <= maxWidth) return s;
   var out = s;
-  while (out.length > 1 && pdfWidth(out + '…', size, style) > maxWidth) out = out.slice(0, -1);
+  while (out.length > 1 && pdfWidth(out + '…', size, style, family) > maxWidth) out = out.slice(0, -1);
   return out + '…';
 }
 
-function fitSize(text, maxWidth, base, style, min) {
+function fitSize(text, maxWidth, base, style, min, family) {
   var size = base;
-  while (size > min && pdfWidth(text, size, style) > maxWidth) size -= 0.5;
+  while (size > min && pdfWidth(text, size, style, family) > maxWidth) size -= 0.5;
   return size;
 }
 
@@ -2717,7 +2940,8 @@ function createPdfCanvas(width, height) {
     if (i) return 'italic';
     return 'regular';
   }
-  function fontRef(style) {
+  function fontRef(style, family) {
+    if (family === 'helvetica') return (style === 'bold' || style === 'bolditalic') ? 'F6' : 'F5';
     return style === 'bold' ? 'F2' : style === 'italic' ? 'F3' : style === 'bolditalic' ? 'F4' : 'F1';
   }
 
@@ -2735,12 +2959,13 @@ function createPdfCanvas(width, height) {
     o = o || {};
     var size = o.size || 10;
     var style = styleKey(o);
+    var family = o.family === 'helvetica' ? 'helvetica' : 'times';
     var color = o.color || '0 0 0';
-    var w = pdfWidth(str, size, style);
+    var w = pdfWidth(str, size, style, family);
     var tx = x;
     if (o.align === 'right') tx = x - w;
     else if (o.align === 'center') tx = x - w / 2;
-    canvas.op('BT /' + fontRef(style) + ' ' + fmtNum(size) + ' Tf ' + color + ' rg 1 0 0 1 '
+    canvas.op('BT /' + fontRef(style, family) + ' ' + fmtNum(size) + ' Tf ' + color + ' rg 1 0 0 1 '
       + fmtNum(tx) + ' ' + fmtNum(y) + ' Tm (' + pdfEscape(str) + ') Tj ET');
     if (o.underline && w > 0) {
       var uy = y - size * 0.14;
@@ -2770,6 +2995,22 @@ function createPdfCanvas(width, height) {
   canvas.line = function (x1, y1, x2, y2, color, lw) {
     canvas.op('q ' + (color || '0 0 0') + ' RG ' + fmtNum(lw || 0.5) + ' w '
       + fmtNum(x1) + ' ' + fmtNum(y1) + ' m ' + fmtNum(x2) + ' ' + fmtNum(y2) + ' l S Q');
+  };
+
+  /* Cercle (ornement) : quatre courbes de Bézier, rempli ou tracé. */
+  canvas.circle = function (cx, cy, r, color, o) {
+    o = o || {};
+    var k = 0.5522847498 * r;
+    var col = color || '0 0 0';
+    var s = 'q ' + col + (o.fill ? ' rg' : ' RG');
+    if (o.lw) s += ' ' + fmtNum(o.lw) + ' w';
+    s += ' ' + fmtNum(cx) + ' ' + fmtNum(cy + r) + ' m'
+      + ' ' + fmtNum(cx + k) + ' ' + fmtNum(cy + r) + ' ' + fmtNum(cx + r) + ' ' + fmtNum(cy + k) + ' ' + fmtNum(cx + r) + ' ' + fmtNum(cy) + ' c'
+      + ' ' + fmtNum(cx + r) + ' ' + fmtNum(cy - k) + ' ' + fmtNum(cx + k) + ' ' + fmtNum(cy - r) + ' ' + fmtNum(cx) + ' ' + fmtNum(cy - r) + ' c'
+      + ' ' + fmtNum(cx - k) + ' ' + fmtNum(cy - r) + ' ' + fmtNum(cx - r) + ' ' + fmtNum(cy - k) + ' ' + fmtNum(cx - r) + ' ' + fmtNum(cy) + ' c'
+      + ' ' + fmtNum(cx - r) + ' ' + fmtNum(cy + k) + ' ' + fmtNum(cx - k) + ' ' + fmtNum(cy + r) + ' ' + fmtNum(cx) + ' ' + fmtNum(cy + r) + ' c h'
+      + (o.fill ? ' f' : ' S') + ' Q';
+    canvas.op(s);
   };
 
   canvas.diamond = function (cx, cy, r, color) {
@@ -2803,7 +3044,10 @@ function createPdfCanvas(width, height) {
     var extraFont = num + 1;
     setObj(5, B('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>'));
     setObj(6, B('<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>'));
-    num = 6;
+    /* Polices Helvetica (modèle 2) : mêmes métriques que la référence. */
+    setObj(7, B('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'));
+    setObj(8, B('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));
+    num = 8;
 
     var imageNums = {};
     canvas.images.forEach(function (im) {
@@ -2827,7 +3071,7 @@ function createPdfCanvas(width, height) {
     setObj(2, B('<< /Type /Pages /Count ' + canvas.pages.length + ' /Kids [' + kids + '] >>'));
 
     var xobjRefs = Object.keys(imageNums).map(function (k) { return '/' + k + ' ' + imageNums[k] + ' 0 R'; }).join(' ');
-    var resources = '<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>'
+    var resources = '<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R >>'
       + (xobjRefs ? ' /XObject << ' + xobjRefs + ' >>' : '') + ' >>';
 
     canvas.pages.forEach(function (p, i) {
@@ -2880,9 +3124,390 @@ var PDF_GREY = '0.35 0.35 0.35';
 var PDF_LIGHT = '0.753 0.753 0.753';
 var PDF_WHITE = '1 1 1';
 
-function pdfCompanyLines(company) {
+/* ---------- Modèles PDF et thème de couleurs ---------- */
+var PDF_TEMPLATES = [
+  {
+    id: '1',
+    label: 'Modèle 1 — Classique',
+    short: 'Modèle 1',
+    defaults: { primary: '#0070c0', background: '#0070c0' }
+  },
+  {
+    id: '2',
+    label: 'Modèle 2 — Référence',
+    short: 'Modèle 2',
+    defaults: { primary: '#1e3a8a', background: '#1e3a8a' }
+  }
+];
+var DEFAULT_PDF_TEMPLATE = '1';
+/* Couleurs par défaut du modèle 1, conservées pour la compatibilité. */
+var DEFAULT_PDF_COLORS = { primary: '#0070c0', background: '#0070c0' };
+
+function templateDefaults(template) {
+  var id = String(template || DEFAULT_PDF_TEMPLATE);
+  for (var i = 0; i < PDF_TEMPLATES.length; i++) {
+    if (PDF_TEMPLATES[i].id === id) return PDF_TEMPLATES[i].defaults;
+  }
+  return PDF_TEMPLATES[0].defaults;
+}
+function normalizeTemplateId(template) {
+  var id = String(template || '');
+  for (var i = 0; i < PDF_TEMPLATES.length; i++) {
+    if (PDF_TEMPLATES[i].id === id) return id;
+  }
+  return DEFAULT_PDF_TEMPLATE;
+}
+/* Couleurs réellement appliquées pour un modèle : palette du modèle tant que
+   l'utilisateur n'a pas personnalisé les couleurs, sinon surcharge globale. */
+function effectivePdfColors(settings, template) {
+  var tpl = normalizeTemplateId(template);
+  var def = templateDefaults(tpl);
+  var src = settings && settings.pdfColors;
+  var custom = !!(settings && settings.pdfColorsCustom === true && src);
+  var primary = custom ? normalizeHexColor(src.primary) : null;
+  var background = custom ? normalizeHexColor(src.background) : null;
+  return {
+    primary: primary || def.primary,
+    background: background || def.background,
+    custom: custom
+  };
+}
+
+/* Couleur hexadécimale #RRGGBB valide, sinon null (valeur invalide rejetée
+   pour éviter toute injection dans les données de rendu PDF). */
+function normalizeHexColor(raw) {
+  if (typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
+  return null;
+}
+function hexToRgb(hex) {
+  var h = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return [0, 0, 0];
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function rgbToPdf(rgb) {
+  return rgb.map(function (v) { return (Math.max(0, Math.min(255, Math.round(v))) / 255).toFixed(3); }).join(' ');
+}
+function darkenRgb(rgb, factor) {
+  var f = factor == null ? 0.72 : factor;
+  return rgb.map(function (v) { return Math.max(0, Math.round(v * f)); });
+}
+/* Thème PDF centralisé : les deux modèles utilisent ces couleurs.
+   - primary    : textes et accents colorés (titres, libellés, valeurs).
+   - background : fonds colorés (en-têtes de tableau, bandeaux, totaux).
+   La couleur du texte posé sur un fond est choisie par contraste : blanc sur
+   fond sombre, presque noir sur fond clair.
+   `input` accepte soit les réglages (pdfColors/pdfColorsCustom), soit une
+   palette déjà résolue ({primary, background}), soit rien. */
+function resolvePdfTheme(input, template) {
+  var tpl = normalizeTemplateId(template);
+  var def = templateDefaults(tpl);
+  var explicit = null;
+  if (input && typeof input === 'object') {
+    if (input.pdfColorsCustom !== undefined) {
+      var eff = effectivePdfColors(input, tpl);
+      explicit = { primary: eff.primary, background: eff.background };
+    } else if (input.pdfColors) {
+      explicit = input.pdfColors;
+    } else if (input.primary || input.background) {
+      explicit = input;
+    }
+  }
+  var primaryHex = normalizeHexColor(explicit && explicit.primary) || def.primary;
+  var backgroundHex = normalizeHexColor(explicit && explicit.background) || def.background;
+  var bgRgb = hexToRgb(backgroundHex);
+  var lum = (0.2126 * bgRgb[0] + 0.7152 * bgRgb[1] + 0.0722 * bgRgb[2]) / 255;
+  var onBackground = lum < 0.55 ? PDF_WHITE : '0.05 0.05 0.05';
+  return {
+    template: tpl,
+    primary: rgbToPdf(hexToRgb(primaryHex)),
+    background: rgbToPdf(bgRgb),
+    onBackground: onBackground,
+    primaryDark: rgbToPdf(darkenRgb(hexToRgb(primaryHex))),
+    accent: '0.008 0.518 0.780',   /* #0284c7 : accent fixe du modèle 2 */
+    hex: { primary: primaryHex, background: backgroundHex }
+  };
+}
+
+/* Empreinte déterministe (non cryptographique) des données qui déterminent le
+   rendu PDF d'un devis : numéro, date, client, statut, lignes (type, mètres,
+   quantité, surface), maquette, pose, modèle et couleurs. Elle permet au
+   visualiseur intégré de savoir si un PDF enregistré correspond toujours au
+   devis courant. */
+function cyrb53(str, seed) {
+  var s = seed || 0;
+  var h1 = 0xdeadbeef ^ s, h2 = 0x41c6ce57 ^ s;
+  for (var i = 0; i < str.length; i++) {
+    var ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+/* Parties d'un devis (archivé ou courant) qui déterminent le rendu PDF. */
+function pdfFingerprintParts(quoteLike, template, colors) {
+  return {
+    number: quoteLike.number || '',
+    date: quoteLike.date || '',
+    client: quoteLike.client || '',
+    clientStatus: quoteLike.clientStatus || '',
+    description: quoteLike.description || '',
+    lines: (quoteLike.lines || []).map(function (l) {
+      return [l.type, round3(Number(l.lm) || 0), round3(Number(l.wm) || 0), Number(l.qty) || 1, round3(Number(l.surface) || 0)];
+    }),
+    mockup: quoteLike.mockup || null,
+    pose: quoteLike.pose || null,
+    template: normalizeTemplateId(template),
+    colors: colors || DEFAULT_PDF_COLORS
+  };
+}
+function pdfDataFingerprint(quoteLike, template, colors) {
+  return cyrb53(backupCanonicalJson(pdfFingerprintParts(quoteLike, template, colors))).toString(16);
+}
+
+/* ---------- Parseur du dialecte PDF produit par createPdfCanvas ----------
+   PDF 1.4, flux de contenu non compressés, polices standard, images JPEG.
+   Ce parseur alimente le visualiseur intégré (rendu sur canvas) et les tests.
+   Il ne prend pas en charge les PDF arbitraires externes. */
+function toUint8Array(bytes) {
+  if (bytes instanceof Uint8Array) return bytes;
+  if (ArrayBuffer.isView(bytes)) return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (typeof bytes === 'string') return new TextEncoder().encode(bytes);
+  if (Array.isArray(bytes)) return new Uint8Array(bytes);
+  throw new Error('Octets PDF invalides.');
+}
+function pdfTokenize(stream) {
+  var toks = [];
+  var s = String(stream);
+  var i = 0;
+  var cur = '';
+  function flush() {
+    if (cur) { toks.push(cur); cur = ''; }
+  }
+  while (i < s.length) {
+    var ch = s[i];
+    if (ch === '(') {
+      flush();
+      var depth = 1;
+      var buf = '(';
+      i++;
+      while (i < s.length && depth > 0) {
+        var c = s[i];
+        if (c === '\\' && i + 1 < s.length) { buf += c + s[i + 1]; i += 2; continue; }
+        if (c === '(') depth++;
+        else if (c === ')') depth--;
+        buf += c;
+        i++;
+      }
+      toks.push(buf);
+      continue;
+    }
+    if (/\s/.test(ch)) { flush(); i++; continue; }
+    cur += ch;
+    i++;
+  }
+  flush();
+  return toks;
+}
+function parseContentOps(stream, images) {
+  var ops = [];
+  var toks = pdfTokenize(stream);
+  function findQ(from) {
+    var depth = 0;
+    for (var k = from; k < toks.length; k++) {
+      if (toks[k] === 'q') depth++;
+      else if (toks[k] === 'Q') { depth--; if (depth <= 0) return k; }
+    }
+    return -1;
+  }
+  var i = 0;
+  while (i < toks.length) {
+    var t = toks[i];
+    if (t === 'BT') {
+      var font = null, size = 0, color = '0 0 0', matrix = [1, 0, 0, 1, 0, 0], text = null;
+      var j = i + 1;
+      while (j < toks.length && toks[j] !== 'ET') {
+        var tk = toks[j];
+        if (/^\/F\d+$/.test(tk)) font = tk.slice(1);
+        else if (tk === 'Tf' && j >= 1) size = parseFloat(toks[j - 1]);
+        else if (tk === 'Tm' && j >= 6) {
+          matrix = [parseFloat(toks[j - 6]), parseFloat(toks[j - 5]), parseFloat(toks[j - 4]),
+            parseFloat(toks[j - 3]), parseFloat(toks[j - 2]), parseFloat(toks[j - 1])];
+        }
+        else if (tk === 'rg' && j >= 3) color = toks[j - 3] + ' ' + toks[j - 2] + ' ' + toks[j - 1];
+        else if (tk === 'Tj' && j >= 1) {
+          var raw = toks[j - 1];
+          if (/^\(/.test(raw) && /\)$/.test(raw)) {
+            text = raw.slice(1, -1)
+              .replace(/\\([()\\])/g, '$1')
+              .replace(/\\([0-7]{3})/g, function (_, oct) { return String.fromCharCode(parseInt(oct, 8)); });
+          }
+        }
+        j++;
+      }
+      if (text != null) {
+        ops.push({ type: 'text', font: font, size: size, color: color, matrix: matrix, text: text });
+      }
+      i = j + 1;
+      continue;
+    }
+    if (t === 'q') {
+      var end = findQ(i);
+      if (end < 0) { i++; continue; }
+      var block = toks.slice(i + 1, end).join(' ');
+      var img = /\/Im(\d+)/.exec(block);
+      if (img && /cm\b/.test(block)) {
+        var cm = /([\d.]+)\s+0\s+0\s+([\d.]+)\s+([\d.\-]+)\s+([\d.\-]+)\s+cm/.exec(block);
+        if (cm) {
+          ops.push({ type: 'image', name: img[1], w: parseFloat(cm[1]), h: parseFloat(cm[2]), x: parseFloat(cm[3]), y: parseFloat(cm[4]) });
+        }
+      } else if (/re\b/.test(block)) {
+        var rn = /([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)\s+re/.exec(block);
+        if (rn) {
+          var fill = /\bf\b/.test(block);
+          var col = fill
+            ? /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg/.exec(block)
+            : /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+RG/.exec(block);
+          ops.push({
+            type: 'rect', fill: fill,
+            color: col ? col[1] + ' ' + col[2] + ' ' + col[3] : '0 0 0',
+            x: parseFloat(rn[1]), y: parseFloat(rn[2]), w: parseFloat(rn[3]), h: parseFloat(rn[4])
+          });
+        }
+      } else if (/\bl S\b/.test(block) && /\bm\b/.test(block) && !/cm\b/.test(block)) {
+        var ln = /([\d.\-]+)\s+([\d.\-]+)\s+m\s+([\d.\-]+)\s+([\d.\-]+)\s+l\s+S/.exec(block);
+        var lc = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+RG/.exec(block);
+        if (ln) {
+          ops.push({
+            type: 'line',
+            color: lc ? lc[1] + ' ' + lc[2] + ' ' + lc[3] : '0 0 0',
+            x1: parseFloat(ln[1]), y1: parseFloat(ln[2]), x2: parseFloat(ln[3]), y2: parseFloat(ln[4])
+          });
+        }
+      } else if (/\bl\b/.test(block) && /\bf\b/.test(block)) {
+        var dn = /([\d.\-]+)\s+([\d.\-]+)\s+m\s+([\d.\-]+)\s+([\d.\-]+)\s+l\s+([\d.\-]+)\s+([\d.\-]+)\s+l\s+([\d.\-]+)\s+([\d.\-]+)\s+l\s+f/.exec(block);
+        var dg = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg/.exec(block);
+        if (dn) {
+          ops.push({
+            type: 'diamond',
+            color: dg ? dg[1] + ' ' + dg[2] + ' ' + dg[3] : '0 0 0',
+            cx: parseFloat(dn[1]), cy: parseFloat(dn[2]),
+            r: parseFloat(dn[2]) - parseFloat(dn[6])
+          });
+        }
+      }
+      i = end + 1;
+      continue;
+    }
+    i++;
+  }
+  return ops;
+}
+function parsePdfBytes(bytes) {
+  try {
+    var u8 = toUint8Array(bytes);
+    var latin = '';
+    for (var i = 0; i < u8.length; i++) latin += String.fromCharCode(u8[i]);
+    var objs = {};
+    var re = /(\d+)\s+0\s+obj\r?\n/g;
+    var m;
+    var lastEnd = 0;
+    while ((m = re.exec(latin)) !== null) {
+      var num = parseInt(m[1], 10);
+      var start = m.index + m[0].length;
+      var endObj = latin.indexOf('\nendobj', start);
+      if (endObj < 0) endObj = latin.indexOf('endobj', start);
+      if (endObj < 0) break;
+      objs[num] = latin.slice(start, endObj);
+      lastEnd = endObj + 7;
+    }
+    if (!Object.keys(objs).length) return { ok: false, error: 'Ce fichier n\'est pas un PDF Calculatrice Bâches lisible.' };
+    var images = {};
+    Object.keys(objs).forEach(function (num) {
+      var body = objs[num];
+      if (body.indexOf('/Subtype /Image') < 0) return;
+      var sm = /stream\r?\n([\s\S]*?)\r?\nendstream/.exec(body);
+      if (!sm) return;
+      var wm = /\/Width\s+(\d+)/.exec(body);
+      var hm = /\/Height\s+(\d+)/.exec(body);
+      images[num] = { w: wm ? parseInt(wm[1], 10) : 0, h: hm ? parseInt(hm[1], 10) : 0, bytes: sm[1] };
+    });
+    var pages = [];
+    Object.keys(objs).forEach(function (num) {
+      var body = objs[num];
+      if (!/\/Type\s*\/Page/.test(body)) return;
+      var cm = /\/Contents\s+(\d+)\s+0\s+R/.exec(body);
+      if (!cm) return;
+      var cBody = objs[cm[1]];
+      if (cBody == null) return;
+      var sm = /stream\r?\n([\s\S]*?)\r?\nendstream/.exec(cBody);
+      if (!sm) return;
+      var mm = /\/MediaBox\s*\[\s*[\d.\-]+\s+[\d.\-]+\s+([\d.\-]+)\s+([\d.\-]+)\s*\]/.exec(body);
+      pages.push({
+        w: mm ? parseFloat(mm[1]) : 595.32,
+        h: mm ? parseFloat(mm[2]) : 841.92,
+        ops: parseContentOps(sm[1], images)
+      });
+    });
+    if (!pages.length) return { ok: false, error: 'Aucune page PDF détectée dans ce document.' };
+    return { ok: true, pages: pages, images: images };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) ? err.message : 'Impossible de lire ce document PDF.' };
+  }
+}
+
+/* ---------- Note technique des devis (partagée entre les modèles) ----------
+   Tout le texte de la note reste en rouge, avec la mention des frais de pose
+   en grand caractère et en gras (exigence V2.2.2). */
+var PDF_NOTE_W = 240;
+function pdfNoteItems(doc) {
+  var items = [];
+  function push(text, size, bold, gap) {
+    items.push({ text: text, size: size, bold: !!bold, gap: gap || 0, color: PDF_RED });
+  }
+  var mPct = doc.mockup ? Number(doc.mockup.discountPct || 0) : 0;
+  var pPct = doc.pose ? Number(doc.pose.discountPct || 0) : 0;
+  var discountNote;
+  if (mPct > 0 && pPct > 0) {
+    if (Math.abs(mPct - pPct) < 1e-9) {
+      discountNote = 'Remise sur prix de maquette et prix de pose de ' + numFr(mPct, 2) + ' %';
+    } else {
+      discountNote = 'Remise sur prix de maquette de ' + numFr(mPct, 2)
+        + ' % et sur prix de pose de ' + numFr(pPct, 2) + ' %';
+    }
+  } else if (mPct > 0) {
+    discountNote = 'Remise sur prix de maquette de ' + numFr(mPct, 2) + ' %';
+  } else if (pPct > 0) {
+    discountNote = 'Remise sur prix de pose de ' + numFr(pPct, 2) + ' %';
+  } else {
+    discountNote = 'Remise sur prix de maquette et prix de pose de 0 %';
+  }
+  push('NB :', 11.5, true, 0);
+  push(discountNote, 10.5, false, 5);
+  var labels = [], seen = {};
+  (doc.lines || []).forEach(function (line) {
+    var lbl = cleanText(line.typeLabel);
+    if (!lbl) return;
+    var k = lbl.toLowerCase();
+    if (!seen[k]) { seen[k] = true; labels.push(lbl); }
+  });
+  if (labels.length) push('Type de support : ' + labels.join(', '), 10.5, false, 3);
+  push('Les frais de pose sont obligatoire', 14, true, 5);
+  return items;
+}
+function pdfNoteItemsHeight(items) {
+  var h = 0;
+  items.forEach(function (it) {
+    var n = wrapText(it.text, PDF_NOTE_W, it.size, it.bold ? 'bold' : 'regular').length;
+    h += it.gap + n * (it.size + 2.4);
+  });
+  return h;
+}
+
+function pdfCompanyLines(company, primaryColor) {
   var lines = [];
-  if (company.name) lines.push({ text: company.name, size: 18, bold: true, color: PDF_BLUE });
+  if (company.name) lines.push({ text: company.name, size: 18, bold: true, color: primaryColor || PDF_BLUE });
   if (company.slogan) lines.push({ text: company.slogan, size: 12, italic: true });
   if (company.description) lines.push({ text: company.description, size: 12 });
   if (company.phone) lines.push({ text: 'Tel : ' + company.phone, size: 12 });
@@ -2902,8 +3527,17 @@ function pdfFooter(P, companyName, pageIndex, pageCount, footerText) {
   if (pageCount > 1) P.text('Page ' + (pageIndex + 1) + ' / ' + pageCount, P.W - 40, y, { size: 8, color: PDF_GREY, align: 'right' });
 }
 
-/* ---------- Devis : mise en page du modèle ---------- */
+/* ---------- Devis : mise en page des modèles ----------
+   Le modèle actif est porté par doc.template (1 = classique, 2 = référence).
+   Les deux modèles partagent le même modèle de données doc et le même thème
+   de couleurs (resolvePdfTheme). */
 function buildPdf(doc) {
+  var theme = doc.theme || resolvePdfTheme({});
+  if (doc.template === '2') return buildPdfModel2(doc, theme);
+  return buildPdfModel1(doc, theme);
+}
+
+function buildPdfModel1(doc, theme) {
   var W = 595.32, H = 841.92;
   var P = createPdfCanvas(W, H);
   var LEFT = 94, RIGHT = 512;
@@ -2922,7 +3556,7 @@ function buildPdf(doc) {
   }
 
   function drawCompanyBlock(base) {
-    var lines = pdfCompanyLines(company);
+    var lines = pdfCompanyLines(company, theme.primary);
     var y = base;
     lines.forEach(function (ln) {
       P.text(ln.text, LEFT, H - y, {
@@ -2956,7 +3590,7 @@ function buildPdf(doc) {
 
   function companyMaxWidth() {
     var maxW = 0;
-    pdfCompanyLines(company).forEach(function (ln) {
+    pdfCompanyLines(company, theme.primary).forEach(function (ln) {
       var st = ln.bold ? 'bold' : (ln.italic ? 'italic' : 'regular');
       var w = pdfWidth(ln.text, ln.size, st);
       if (w > maxW) maxW = w;
@@ -2981,7 +3615,7 @@ function buildPdf(doc) {
       var cSize = fitSize(doc.client, cWidth, 16, 'bold', 10);
       var cLines = wrapText(doc.client, cWidth, cSize, 'bold').slice(0, 2);
       cLines.forEach(function (t, i) {
-        P.text(t, 365, H - (clientBase + 22 + i * (cSize + 3)), { size: cSize, bold: true, color: PDF_BLUE });
+        P.text(t, 365, H - (clientBase + 22 + i * (cSize + 3)), { size: cSize, bold: true, color: theme.primary });
       });
       lastBaseline = clientBase + 22 + (cLines.length - 1) * (cSize + 3);
     }
@@ -3004,14 +3638,14 @@ function buildPdf(doc) {
 
   function drawHeader(top) {
     var h = 28.4;
-    P.fillRect(TX0, top - h, TBL_W, h, PDF_BLUE);
+    P.fillRect(TX0, top - h, TBL_W, h, theme.background);
     P.strokeRect(TX0, top - h, TBL_W, h, '0 0 0', 0.5);
     for (var i = 1; i < 4; i++) P.line(COLX[i], top, COLX[i], top - h, '0 0 0', 0.5);
     cols.forEach(function (c) {
       var x = c.align === 'right' ? c.x + c.w - 6 : c.align === 'center' ? c.x + c.w / 2 : c.x + 6;
       var hSize = fitSize(c.label, c.w - 10, 15.5, 'bold', 9.5);
       var yBase = top - h / 2 - hSize * 0.34;
-      P.text(c.label, x, yBase, { size: hSize, bold: true, color: PDF_WHITE, align: c.align });
+      P.text(c.label, x, yBase, { size: hSize, bold: true, color: theme.onBackground, align: c.align });
     });
     return top - h;
   }
@@ -3049,7 +3683,7 @@ function buildPdf(doc) {
   }
 
   function continuationTop() {
-    P.text(cleanText(company.name) || 'Devis', LEFT, H - 40, { size: 12, bold: true, color: PDF_BLUE });
+    P.text(cleanText(company.name) || 'Devis', LEFT, H - 40, { size: 12, bold: true, color: theme.primary });
     P.text('Devis n° ' + doc.number, RIGHT, H - 40, { size: 9.5, color: PDF_GREY, align: 'right' });
     P.line(LEFT, H - 47, RIGHT, H - 47, PDF_LIGHT, 0.6);
     return H - 68;
@@ -3057,62 +3691,9 @@ function buildPdf(doc) {
 
   /* --- Note technique (bas gauche, rouge) --- */
   var NOTE_X = LEFT;
-  var NOTE_W = 240;
-  function buildSupportList() {
-    var labels = [], seen = {};
-    doc.lines.forEach(function (line) {
-      var lbl = cleanText(line.typeLabel);
-      if (!lbl) return;
-      var k = lbl.toLowerCase();
-      if (!seen[k]) {
-        seen[k] = true;
-        labels.push(lbl);
-      }
-    });
-    return labels;
-  }
-  function formatDiscountNote() {
-    var mPct = doc.mockup ? Number(doc.mockup.discountPct || 0) : 0;
-    var pPct = doc.pose ? Number(doc.pose.discountPct || 0) : 0;
-    if (mPct > 0 && pPct > 0) {
-      if (Math.abs(mPct - pPct) < 1e-9) {
-        return 'Remise sur prix de maquette et prix de pose de ' + numFr(mPct, 2) + ' %';
-      }
-      return 'Remise sur prix de maquette de ' + numFr(mPct, 2)
-        + ' % et sur prix de pose de ' + numFr(pPct, 2) + ' %';
-    }
-    if (mPct > 0) {
-      return 'Remise sur prix de maquette de ' + numFr(mPct, 2) + ' %';
-    }
-    if (pPct > 0) {
-      return 'Remise sur prix de pose de ' + numFr(pPct, 2) + ' %';
-    }
-    return 'Remise sur prix de maquette et prix de pose de 0 %';
-  }
-  function buildNoteItems() {
-    var items = [];
-    function push(text, size, bold, gap, color) {
-      items.push({ text: text, size: size, bold: !!bold, gap: gap || 0, color: color || PDF_RED });
-    }
-    push('NB :', 11.5, true, 0, PDF_RED);
-    push(formatDiscountNote(), 10.5, false, 5, PDF_RED);
-    var supportTypes = buildSupportList();
-    if (supportTypes.length) {
-      push('Type de support : ' + supportTypes.join(', '), 10.5, false, 3, PDF_RED);
-    }
-    push('Les frais de pose sont obligatoire', 14, true, 5, PDF_RED);
-    return items;
-  }
-  function noteItemsHeight(items) {
-    var h = 0;
-    items.forEach(function (it) {
-      var n = wrapText(it.text, NOTE_W, it.size, it.bold ? 'bold' : 'regular').length;
-      h += it.gap + n * (it.size + 2.4);
-    });
-    return h;
-  }
-  var noteItems = buildNoteItems();
-  var noteHeight = noteItemsHeight(noteItems);
+  var NOTE_W = PDF_NOTE_W;
+  var noteItems = pdfNoteItems(doc);
+  var noteHeight = pdfNoteItemsHeight(noteItems);
 
   var tableRows = doc.lines.slice();
   if (doc.mockup && typeof doc.mockup.net === 'number') {
@@ -3190,17 +3771,17 @@ function buildPdf(doc) {
   }
   var totalsTop = top - TOTALS_GAP;
   totalRows.forEach(function (row) {
-    P.fillRect(tX, totalsTop - tRH, tW, tRH, row.blue ? PDF_BLUE : PDF_WHITE);
+    P.fillRect(tX, totalsTop - tRH, tW, tRH, row.blue ? theme.background : PDF_WHITE);
     P.strokeRect(tX, totalsTop - tRH, tW, tRH, '0 0 0', 0.5);
     P.line(tX + tLabelW, totalsTop, tX + tLabelW, totalsTop - tRH, '0 0 0', 0.5);
     var base = totalsTop - 13.8;
     var lblSize = fitSize(row.label, tLabelW - 10, 13.5, 'bold', 10);
     var valSize = fitSize(row.value, tW - tLabelW - 10, 13.5, 'bold', 9.5);
     P.text(row.label, tX + 5.6, base, {
-      size: lblSize, bold: true, color: row.blue ? PDF_WHITE : PDF_INK
+      size: lblSize, bold: true, color: row.blue ? theme.onBackground : PDF_INK
     });
     P.text(row.value, tX + tLabelW + 5.6, base, {
-      size: valSize, bold: true, color: row.blue ? PDF_WHITE : PDF_INK
+      size: valSize, bold: true, color: row.blue ? theme.onBackground : PDF_INK
     });
     totalsTop -= tRH;
   });
@@ -3255,6 +3836,226 @@ function buildPdf(doc) {
   return P.finish({
     title: 'Devis n° ' + doc.number,
     author: company.name || 'Calculatrice Bâches',
+    subject: 'Devis'
+  });
+}
+
+/* Modèle 2 — reproduction fidèle du document de référence fourni
+   « Modèle 2 PDF.pdf » (devis TM DIGITAL). Toutes les coordonnées, tailles,
+   polices (Helvetica), couleurs et épaisseurs sont celles mesurées dans le
+   fichier de référence (page A4 595,28 × 841,89 pt, marge gauche/droite 40 pt).
+   Seules les données variables sont alimentées par le modèle de document doc.
+   Les couleurs de thème (texte principal et fonds colorés) restent
+   personnalisables ; les neutres (slate, bordures, panneaux) et l'accent
+   #0284c7 sont fixes, conformément à la référence. */
+var M2 = {
+  W: 595.28, H: 841.89,
+  L: 40, R: 555, RIGHTS: 545,
+  NAVY: '#1e3a8a', ACCENT: '#0284c7', SLATE700: '#334155', SLATE500: '#64748b',
+  BORDER: '#cbd5e1', PANEL: '#f8fafc', WHITE: '#ffffff',
+  FONT: 'helvetica'
+};
+function m2Color(hex) { return rgbToPdf(hexToRgb(hex)); }
+
+function buildPdfModel2(doc, theme) {
+  var W = M2.W, H = M2.H;
+  var P = createPdfCanvas(W, H);
+  var company = doc.company || {};
+  var primary = theme.primary;                 /* navy #1e3a8a par défaut */
+  var background = theme.background;           /* navy #1e3a8a par défaut */
+  var onBackground = theme.onBackground;       /* blanc sur fond sombre */
+  var ACCENT = m2Color(M2.ACCENT);
+  var SLATE700 = m2Color(M2.SLATE700);
+  var SLATE500 = m2Color(M2.SLATE500);
+  var BORDER = m2Color(M2.BORDER);
+  var PANEL = m2Color(M2.PANEL);
+  var WHITE = m2Color(M2.WHITE);
+  var FAM = M2.FONT;
+
+  /* Coordonnée Y moteur (origine bas) depuis une ordonnée de référence (origine haut). */
+  function Y(top) { return H - top; }
+  /* Texte placé par sa ligne de base (origine haut, comme dans la référence). */
+  function T(text, x, baselineTop, size, color, opts) {
+    opts = opts || {};
+    return P.text(text, x, Y(baselineTop), {
+      size: size, color: color, family: FAM,
+      bold: !!opts.bold, italic: !!opts.italic,
+      align: opts.align
+    });
+  }
+  function rectTop(x, top, w, h, color) {
+    P.fillRect(x, H - top - h, w, h, color);
+  }
+  function lineTop(x1, top1, x2, top2, color, lw) {
+    P.line(x1, H - top1, x2, H - top2, color, lw);
+  }
+
+  var companyName = cleanText(company.name);
+  var subtitle = cleanText(company.slogan) || cleanText(company.description);
+  var tel = cleanText(company.phone);
+  var address = String(company.address || '').split(/\r?\n/).map(cleanText).filter(Boolean)[0] || '';
+
+  function footer() {
+    var msg = 'Merci pour votre confiance';
+    if (companyName) msg += ', ' + companyName;
+    T(msg, W / 2, 756.46, 9, primary, { align: 'center' });
+  }
+
+  /* --- En-tête de première page (identique à la référence) --- */
+  function drawFirstHeader() {
+    if (companyName) T(companyName, M2.L, 54.36, 20, primary);
+    if (subtitle) T(subtitle, M2.L, 72.18, 10, ACCENT);
+    if (tel) T('Tel: ' + tel, M2.L, 86.46, 9, SLATE700);
+    if (address) T('Adresse: ' + address, M2.L, 98.46, 9, SLATE700);
+    T('DEVIS', M2.R, 57.23, 24, primary, { align: 'right' });
+    T('N° : ' + doc.number, M2.R, 77.18, 10, SLATE700, { align: 'right' });
+    T('Date : ' + dateFr(doc.dateISO), M2.R, 92.18, 10, SLATE700, { align: 'right' });
+    lineTop(M2.L, 130, M2.R, 130, BORDER, 1);
+  }
+
+  /* --- Bloc « Facturé à » (gauche) et encadré des montants (droite) --- */
+  function drawClientAndTotals() {
+    var client = cleanText(doc.client);
+    T('Facturé à :', M2.L, 152.90, 11, primary);
+    if (client) {
+      var cSize = 10;
+      var maxW = 285;
+      if (pdfWidth(client, cSize, 'regular', FAM) > maxW) {
+        cSize = fitSize(client, maxW, 10, 'regular', 7, FAM);
+      }
+      T(client, M2.L, 167.18, cSize, SLATE700);
+    }
+    var status = normalizeClientStatus(doc.clientStatus);
+    if (status) T('Statut : ' + status, M2.L, 181.46, 9, SLATE500);
+
+    /* Encadré des montants : (340,140)-(555,205), fond fixe #f8fafc. */
+    rectTop(340, 140, 215, 65, PANEL);
+    T('Total :', 350, 154.46, 9, SLATE700);
+    T(money(doc.total), M2.RIGHTS, 154.46, 9, SLATE700, { align: 'right' });
+    T('Déjà reçu :', 350, 170.46, 9, SLATE700);
+    T('0 FCFA', M2.RIGHTS, 170.46, 9, SLATE700, { align: 'right' });
+    T('SOLDE A PAYER :', 350, 189.18, 10, primary);
+    T(money(doc.total), M2.RIGHTS, 189.18, 10, primary, { align: 'right' });
+  }
+
+  /* --- Description / Termes (affichée uniquement si le devis en porte une) --- */
+  function drawDescription() {
+    var desc = cleanText(doc.description);
+    if (!desc) return;
+    T('Description / Termes :', M2.L, 227.18, 10, primary);
+    var lines = wrapText(desc, M2.R - M2.L, 8.5, 'regular', FAM);
+    var y = 241.10;
+    lines.slice(0, 4).forEach(function (t) {
+      T(t, M2.L, y, 8.5, SLATE700);
+      y += 11;
+    });
+  }
+
+  /* --- En-tête de page de continuation (documents longs) --- */
+  function drawContinuationHeader() {
+    if (companyName) T(companyName, M2.L, 46, 12, primary);
+    T('Devis n° ' + doc.number, M2.R, 46, 9, SLATE700, { align: 'right' });
+    lineTop(M2.L, 58, M2.R, 58, BORDER, 1);
+  }
+
+  /* --- Tableau : colonnes de la référence --- */
+  var COL = {
+    descX: 50, descMaxW: 290,
+    qtyCx: 360,
+    puRight: 460,
+    montantRight: M2.RIGHTS
+  };
+  function drawTableHeader(top) {
+    rectTop(M2.L, top, M2.R - M2.L, 20, background);
+    var base = top + 11.464;
+    T('Désignations', COL.descX, base, 9, onBackground);
+    T('Qte', 352.75, base, 9, onBackground);
+    T('PU', 447.50, base, 9, onBackground);
+    T('Montant', M2.RIGHTS, base, 9, onBackground, { align: 'right' });
+  }
+
+  function rowData() {
+    var rows = doc.lines.slice();
+    if (doc.mockup && typeof doc.mockup.net === 'number') {
+      var ml = 'Maquette';
+      if (doc.mockup.discountPct > 0) ml += ' (remise ' + numFr(doc.mockup.discountPct, 2) + ' %)';
+      rows.push({ designation: ml, qty: 1, pu: doc.mockup.net, amount: doc.mockup.net });
+    }
+    if (doc.pose && typeof doc.pose.net === 'number') {
+      var pl = 'Frais de pose';
+      if (doc.pose.discountPct > 0) pl += ' (remise ' + numFr(doc.pose.discountPct, 2) + ' %)';
+      rows.push({ designation: pl, qty: doc.pose.qty || 1, pu: doc.pose.unitPrice, amount: doc.pose.net });
+    }
+    return rows.map(function (r) {
+      var designation = r.designation || designationText(r.typeLabel, r.lm, r.wm);
+      var pu = (r.isMockup || r.isPose) ? Number(r.unitPrice || 0) : Math.round(r.surface * r.rate);
+      return {
+        designation: designation,
+        lines: wrapText(designation, COL.descMaxW, 8.5, 'regular', FAM),
+        qty: String(r.qty != null ? r.qty : 1),
+        puText: money(pu),
+        amountText: money(r.amount)
+      };
+    });
+  }
+
+  /* Dessine une ligne à partir de son bord supérieur ; renvoie le nouveau top. */
+  function drawRow(row, top, index) {
+    var n = row.lines.length;
+    var h = Math.max(18, 9.104 + (n - 1) * 10.5 + 3 + 3.5);
+    rectTop(M2.L, top, M2.R - M2.L, h, (index % 2 === 0) ? PANEL : m2Color('#ffffff'));
+    var base = top + 9.104;
+    row.lines.forEach(function (t, i) {
+      T(t, COL.descX, base + i * 10.5, 8.5, SLATE700);
+    });
+    T(row.qty, COL.qtyCx, base, 8.5, SLATE700, { align: 'center' });
+    T(row.puText, COL.puRight, base, 8.5, SLATE700, { align: 'right' });
+    T(row.amountText, COL.montantRight, base, 8.5, SLATE700, { align: 'right' });
+    return top + h;
+  }
+
+  /* --- Page 1 --- */
+  P.newPage();
+  drawFirstHeader();
+  drawClientAndTotals();
+  drawDescription();
+  var TABLE_TOP = 264.826;
+  drawTableHeader(TABLE_TOP);
+  var top = 286.826;
+  var rows = rowData();
+  var index = 0;
+  /* Zone imprimable : la dernière ligne doit rester au-dessus du pied de page. */
+  var LIMIT = 742;
+  var pageCount = 1;
+  rows.forEach(function (row) {
+    var n = row.lines.length;
+    var h = Math.max(18, 9.104 + (n - 1) * 10.5 + 3 + 3.5);
+    if (top + h > LIMIT) {
+      /* Filet de bas de tableau puis nouvelle page. */
+      lineTop(M2.L, top + 3, M2.R, top + 3, BORDER, 1);
+      P.newPage();
+      pageCount++;
+      drawContinuationHeader();
+      drawTableHeader(92);
+      top = 92 + 22;
+    }
+    top = drawRow(row, top, index);
+    index++;
+  });
+  lineTop(M2.L, top + 3, M2.R, top + 3, BORDER, 1);
+
+  /* Pied de page sur chaque page ; numérotation discrète si plusieurs pages. */
+  for (var p = 0; p < P.pages.length; p++) {
+    P.selectPage(p);
+    footer();
+    if (P.pages.length > 1) {
+      T('Page ' + (p + 1) + ' / ' + P.pages.length, M2.R, 756.46, 8, SLATE500, { align: 'right' });
+    }
+  }
+
+  return P.finish({
+    title: 'Devis n° ' + doc.number,
+    author: companyName || 'Calculatrice Bâches',
     subject: 'Devis'
   });
 }
@@ -3841,6 +4642,21 @@ var BacheCore = {
   reportNeedsRefresh: reportNeedsRefresh,
   reportSourceQuotes: reportSourceQuotes,
   buildPdf: buildPdf,
+  buildPdfModel1: buildPdfModel1,
+  buildPdfModel2: buildPdfModel2,
+  PDF_TEMPLATES: PDF_TEMPLATES,
+  DEFAULT_PDF_TEMPLATE: DEFAULT_PDF_TEMPLATE,
+  DEFAULT_PDF_COLORS: DEFAULT_PDF_COLORS,
+  normalizeHexColor: normalizeHexColor,
+  normalizeTemplateId: normalizeTemplateId,
+  templateDefaults: templateDefaults,
+  effectivePdfColors: effectivePdfColors,
+  resolvePdfTheme: resolvePdfTheme,
+  dimensionToMeters: dimensionToMeters,
+  pdfDataFingerprint: pdfDataFingerprint,
+  pdfFingerprintParts: pdfFingerprintParts,
+  currentQuoteLike: currentQuoteLike,
+  parsePdfBytes: parsePdfBytes,
   buildReportPdf: buildReportPdf,
   buildReportExport: buildReportExport,
   buildExport: buildExport,
@@ -3865,7 +4681,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
   'use strict';
 
   var C = window.BacheCore;
-  var DESKTOP_APP_VERSION = '2.2.2';
+  var DESKTOP_APP_VERSION = '2.2.3';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var state;
@@ -4625,9 +5441,13 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     if (!line) return;
     editingId = id;
     $('#fType').value = line.type;
-    $('#fLength').value = typeof line.l === 'string' ? line.l : normNumStr(line.l);
+    $('#fLength').value = (isFinite(Number(line.lm)) && Number(line.lm) > 0)
+      ? C.entryFromMeters(line.lm, line.lu)
+      : (typeof line.l === 'string' ? line.l : normNumStr(line.l));
     $('#fLengthUnit').value = line.lu;
-    $('#fWidth').value = typeof line.h === 'string' ? line.h : normNumStr(line.h);
+    $('#fWidth').value = (isFinite(Number(line.wm)) && Number(line.wm) > 0)
+      ? C.entryFromMeters(line.wm, line.hu)
+      : (typeof line.h === 'string' ? line.h : normNumStr(line.h));
     $('#fWidthUnit').value = line.hu;
     $('#fQty').value = line.qty;
     $('#btnAddLine span').textContent = 'Mettre à jour la ligne';
@@ -4931,26 +5751,322 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     toast('Devis supprimé de l\'historique.', 'ok');
   }
 
+  /* L'icône « visualiser » de l'historique ouvre le PDF dans le visualiseur
+     intégré de l'application (aucun lecteur externe). */
   async function openQuotePdfFromHistory(id) {
     var q = quoteById(id);
     if (!q) return;
-    if (!q.pdfPath) {
-      toast('Aucun fichier PDF enregistré pour ce devis. Exportez-le d\'abord en PDF.', 'err');
-      return;
+    await showViewer({ type: 'archive', id: id });
+  }
+
+/* ---------- Visualiseur PDF intégré (rendu fidèle) ----------
+     Le visualiseur affiche le document PDF réellement produit par le moteur
+     (`C.buildPdf`) au moyen de PDF.js, dans un canvas interne : il n'existe
+     qu'un seul pipeline de génération et un seul moteur de rendu, donc
+     l'aperçu et le fichier enregistré sont identiques au pixel près.
+     - Devis enregistré et inchangé : le PDF définitif du disque est affiché
+       tel quel, sans le régénérer ni le modifier.
+     - Devis modifié ou non enregistré : les octets sont générés en mémoire
+       (aucun fichier temporaire sur disque), sans toucher au PDF définitif. */
+  var viewerState = {
+    pdf: null,
+    page: 0,
+    fit: 'width',
+    zoom: 1,
+    scale: 1,
+    context: null,
+    fileName: '',
+    bytes: null,
+    renderTask: null,
+    renderToken: 0,
+    storedPath: '',
+    usingStored: false
+  };
+  var pdfjsPromise = null;
+
+  function vendorUrl(rel) {
+    return new URL('vendor/pdfjs/' + rel, document.baseURI).href;
+  }
+  function loadPdfJs() {
+    if (!pdfjsPromise) {
+      pdfjsPromise = import(vendorUrl('pdf.min.mjs')).then(function (mod) {
+        var lib = (mod && mod.getDocument) ? mod : (mod && mod.default) || null;
+        if (!lib || !lib.getDocument) throw new Error('Bibliothèque PDF indisponible.');
+        if (lib.GlobalWorkerOptions) {
+          lib.GlobalWorkerOptions.workerSrc = vendorUrl('pdf.worker.min.mjs');
+          lib.GlobalWorkerOptions.standardFontDataUrl = vendorUrl('standard_fonts/');
+        }
+        return lib;
+      });
     }
-    if (storageBridge.kind !== 'tauri' || typeof storageBridge.openExistingPdf !== 'function') {
-      toast('L\'ouverture directe du fichier PDF enregistré n\'est disponible que dans l\'application Windows.', 'err');
-      return;
+    return pdfjsPromise;
+  }
+
+  function base64ToU8(b64) {
+    var bin = atob(String(b64));
+    var u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+
+  /* Instantané du devis courant : mêmes calculs et même générateur que l'export. */
+  function currentViewerSnapshot() {
+    var mockup = C.computeMockupPricing(
+      state.settings.mockupPrice != null ? state.settings.mockupPrice : C.DEFAULT_MOCKUP_PRICE, 0);
+    var pose = C.computePosePricing(
+      state.settings.posePrice != null ? state.settings.posePrice : C.DEFAULT_POSE_PRICE, 1, 0);
+    var template = C.normalizeTemplateId(state.settings.pdfTemplate);
+    var colors = C.effectivePdfColors(state.settings, template);
+    var doc = C.buildDocModel(state, { mockup: mockup, pose: pose });
+    return {
+      doc: doc,
+      bytes: C.buildPdf(doc),
+      fingerprint: C.pdfDataFingerprint(C.currentQuoteLike(state), template, colors),
+      template: template,
+      colors: { primary: colors.primary, background: colors.background }
+    };
+  }
+  function archiveViewerSnapshot(q) {
+    var template = C.normalizeTemplateId(state.settings.pdfTemplate);
+    var colors = C.effectivePdfColors(state.settings, template);
+    var doc = C.docFromArchive(q, state.settings.logo, state.settings.stamp, {
+      template: template,
+      pdfColors: { primary: colors.primary, background: colors.background }
+    });
+    return {
+      doc: doc,
+      bytes: C.buildPdf(doc),
+      fingerprint: C.pdfDataFingerprint(q, template, colors),
+      template: template,
+      colors: { primary: colors.primary, background: colors.background }
+    };
+  }
+
+  async function readStoredPdf(path) {
+    if (storageBridge.kind !== 'tauri' || typeof storageBridge.readExistingPdf !== 'function') {
+      return null;
     }
     try {
-      var res = await storageBridge.openExistingPdf(q.pdfPath);
-      if (!res || !res.opened) {
-        toast((res && res.message) || 'Le fichier PDF enregistré est introuvable.', 'err');
-      }
+      var res = await storageBridge.readExistingPdf(path);
+      if (!res || !res.ok || !res.content) return null;
+      return base64ToU8(res.content);
     } catch (err) {
-      toast((err && err.message) ? err.message : 'Impossible d\'ouvrir le fichier PDF existant.', 'err');
+      return null;
     }
   }
+
+  function viewerViewport(page, scale) {
+    return page.getViewport({ scale: scale });
+  }
+
+  /* Échelle adaptée à la zone visible : largeur seule ou page entière. */
+  function computeViewerScale(page) {
+    var wrap = $('#viewerCanvasWrap');
+    var body = $('#viewerBody');
+    if (!wrap || !body) return viewerState.zoom;
+    var availW = Math.max(160, body.clientWidth - 44);
+    var availH = Math.max(160, body.clientHeight - 44);
+    var base = viewerViewport(page, 1);
+    if (viewerState.fit === 'width') return Math.max(0.05, availW / base.width);
+    if (viewerState.fit === 'page') {
+      return Math.max(0.05, Math.min(availW / base.width, availH / base.height));
+    }
+    return Math.max(0.05, viewerState.zoom);
+  }
+
+  async function renderViewerPage() {
+    var pdf = viewerState.pdf;
+    var canvas = $('#viewerCanvas');
+    if (!pdf || !canvas) return;
+    var token = ++viewerState.renderToken;
+    if (viewerState.renderTask) {
+      try { viewerState.renderTask.cancel(); } catch (e) { /* rendu précédent déjà terminé */ }
+      viewerState.renderTask = null;
+    }
+    var pageNumber = Math.min(Math.max(1, viewerState.page + 1), pdf.numPages);
+    viewerState.page = pageNumber - 1;
+    var page = await pdf.getPage(pageNumber);
+    if (token !== viewerState.renderToken) return;
+    var scale = computeViewerScale(page);
+    viewerState.scale = scale;
+    var viewport = viewerViewport(page, scale);
+    var dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    canvas.width = Math.max(1, Math.round(viewport.width * dpr));
+    canvas.height = Math.max(1, Math.round(viewport.height * dpr));
+    canvas.style.width = Math.round(viewport.width) + 'px';
+    canvas.style.height = Math.round(viewport.height) + 'px';
+    var ctx = canvas.getContext('2d', { alpha: false });
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    var task = page.render({
+      canvasContext: ctx,
+      viewport: viewport,
+      transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null
+    });
+    viewerState.renderTask = task;
+    try {
+      await task.promise;
+    } catch (err) {
+      if (err && (err.name === 'RenderingCancelledException' || /cancel/i.test(String(err.message)))) return;
+      throw err;
+    } finally {
+      if (viewerState.renderTask === task) viewerState.renderTask = null;
+    }
+    if (token !== viewerState.renderToken) return;
+    canvas.setAttribute('aria-label', 'Aperçu du PDF — page ' + pageNumber + ' sur ' + pdf.numPages
+      + ', ' + canvas.width + '×' + canvas.height + ' px');
+    $('#viewerPageInfo').textContent = pageNumber + ' / ' + pdf.numPages;
+    $('#viewerZoomLabel').textContent = viewerState.fit === 'zoom'
+      ? Math.round(viewerState.scale * 100) + ' %'
+      : (viewerState.fit === 'page' ? 'Ajuster à la page' : 'Ajuster à la largeur');
+    $('#viewerPrev').disabled = pageNumber <= 1;
+    $('#viewerNext').disabled = pageNumber >= pdf.numPages;
+  }
+
+  async function showViewer(context) {
+    viewerState.context = context;
+    viewerState.page = 0;
+    viewerState.fit = 'width';
+    viewerState.storedPath = '';
+    viewerState.usingStored = false;
+    /* Invalide un éventuel rendu en cours avant de remplacer le document. */
+    viewerState.renderToken++;
+    if (viewerState.renderTask) {
+      try { viewerState.renderTask.cancel(); } catch (e) { /* déjà terminé */ }
+      viewerState.renderTask = null;
+    }
+    if (viewerState.pdf) { try { await viewerState.pdf.destroy(); } catch (e) { /* ignore */ } }
+    viewerState.pdf = null;
+    var dlg = $('#pdfViewerDialog');
+    if (!dlg.open) dlg.showModal();
+    $('#viewerBanner').hidden = true;
+    $('#viewerEmpty').style.display = 'none';
+    $('#viewerCanvasWrap').hidden = true;
+    $('#viewerLoading').style.display = 'flex';
+    $('#viewerSave').disabled = false;
+    $('#viewerPrev').disabled = true;
+    $('#viewerNext').disabled = true;
+    $('#viewerPageInfo').textContent = '1 / 1';
+    try {
+      var snap = context.type === 'archive'
+        ? archiveViewerSnapshot(quoteById(context.id))
+        : currentViewerSnapshot();
+      if (!snap.doc.lines.length) throw new Error('Ajoutez au moins une bâche au devis avant de le visualiser.');
+      viewerState.fileName = C.exportFileName(snap.doc, 'pdf');
+      $('#viewerFileLabel').textContent = viewerState.fileName;
+
+      var storedPath = '';
+      var matches = false;
+      var hasRecord = false;
+      if (context.type === 'archive') {
+        var q = quoteById(context.id);
+        storedPath = q.pdfPath || '';
+        hasRecord = true;
+        matches = !q.pdfFingerprint || q.pdfFingerprint === C.pdfDataFingerprint(q, snap.template, snap.colors);
+      } else {
+        var qArch = state.quotes.find(function (x) { return x.id === state.quote.id; });
+        storedPath = (qArch && qArch.pdfPath) || '';
+        hasRecord = !!qArch;
+        matches = !!qArch && qArch.pdfFingerprint === C.pdfDataFingerprint(C.currentQuoteLike(state), snap.template, snap.colors);
+      }
+      var storedBytes = (storedPath && matches) ? await readStoredPdf(storedPath) : null;
+      var banner = '';
+      if (storedBytes) {
+        viewerState.bytes = storedBytes;
+        viewerState.usingStored = true;
+        viewerState.storedPath = storedPath;
+        banner = 'PDF enregistré affiché tel quel (' + storedPath + ').';
+      } else {
+        viewerState.bytes = snap.bytes;
+        if (!storedPath) {
+          banner = 'Aucun PDF enregistré pour ce devis : aperçu identique au PDF qui sera enregistré, généré à partir des données actuelles.';
+        } else if (hasRecord && matches) {
+          banner = 'Le PDF enregistré est introuvable à l\'emplacement mémorisé : aperçu recalculé (identique au prochain PDF), aucun fichier n\'est modifié.';
+        } else {
+          banner = 'Le devis a changé depuis le dernier enregistrement : aperçu recalculé, le PDF enregistré n\'est pas modifié.';
+        }
+      }
+
+      var lib = await loadPdfJs();
+      var data = viewerState.bytes.slice();
+      var loadingTask = lib.getDocument({
+        data: data,
+        standardFontDataUrl: vendorUrl('standard_fonts/'),
+        isEvalSupported: false,
+        useSystemFonts: false
+      });
+      var pdf = await loadingTask.promise;
+      viewerState.pdf = pdf;
+      $('#viewerLoading').style.display = 'none';
+      $('#viewerCanvasWrap').hidden = false;
+      if (banner) {
+        var bEl = $('#viewerBanner');
+        bEl.hidden = false;
+        bEl.className = 'viewer-banner ' + (viewerState.usingStored ? '' : 'warn');
+        bEl.innerHTML = '<strong>' + escHtml(viewerState.usingStored ? 'Document enregistré' : 'Aperçu temporaire') + '</strong> — ' + escHtml(banner);
+      }
+      await renderViewerPage();
+    } catch (err) {
+      $('#viewerLoading').style.display = 'none';
+      $('#viewerCanvasWrap').hidden = true;
+      $('#viewerSave').disabled = true;
+      var emptyEl = $('#viewerEmpty');
+      emptyEl.style.display = 'block';
+      emptyEl.textContent = 'Impossible d\'afficher le PDF : ' + (err && err.message ? err.message : 'erreur inconnue');
+    }
+  }
+
+  async function refreshViewer() {
+    if (!viewerState.context) return;
+    await showViewer(viewerState.context);
+  }
+
+  async function saveViewerPdf() {
+    if (!viewerState.context) return;
+    var snap = viewerState.context.type === 'archive'
+      ? archiveViewerSnapshot(quoteById(viewerState.context.id))
+      : currentViewerSnapshot();
+    var res = await deliverFile(snap.bytes, viewerState.fileName, 'application/pdf');
+    if (!res || res.canceled) {
+      toast('Enregistrement du PDF annulé.');
+      return;
+    }
+    var savedPath = (res && res.path) ? String(res.path) : '';
+    var mockup = C.computeMockupPricing(
+      state.settings.mockupPrice != null ? state.settings.mockupPrice : C.DEFAULT_MOCKUP_PRICE, 0);
+    var pose = C.computePosePricing(
+      state.settings.posePrice != null ? state.settings.posePrice : C.DEFAULT_POSE_PRICE, 1, 0);
+    if (viewerState.context.type === 'archive') {
+      var qA = quoteById(viewerState.context.id);
+      if (qA) {
+        if (savedPath) qA.pdfPath = savedPath;
+        qA.pdfFingerprint = snap.fingerprint;
+        qA.pdfTemplate = snap.template;
+        qA.pdfColors = Object.assign({}, snap.colors);
+        saveNow();
+      }
+    } else {
+      if (savedPath) state.quote.pdfPath = savedPath;
+      saveCurrentQuote({
+        silent: true,
+        skipClosedPrompt: true,
+        mockup: mockup,
+        pose: pose,
+        pdfPath: savedPath || state.quote.pdfPath || ''
+      });
+    }
+    toast('PDF enregistré : ' + ((res && res.fileName) || viewerState.fileName), 'ok');
+    await refreshViewer();
+  }
+
+  /* Glisser-déposer et molette : conservés par le conteneur défilant natif. */
+  window.addEventListener('resize', function () {
+    if ($('#pdfViewerDialog').open && viewerState.pdf) {
+      renderViewerPage().catch(function () { /* redimensionnement sans conséquence */ });
+    }
+  });
 
   function filteredHistoryQuotes() {
     var term = String($('#histSearch').value || '').trim().toLowerCase();
@@ -5248,8 +6364,36 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     renderSafeImage(box, 'Aperçu du tampon', stamp, ICON_STAMP);
     $('#btnStampRemove').hidden = !stamp;
   }
+  function renderPdfSettings() {
+    var tpl = C.normalizeTemplateId(state.settings.pdfTemplate);
+    $$('input[name="pdfTemplate"]').forEach(function (r) { r.checked = r.value === tpl; });
+    /* Les sélecteurs montrent les couleurs réellement appliquées au modèle
+       sélectionné (palette du modèle tant qu'aucune personnalisation). */
+    var colors = C.effectivePdfColors(state.settings, tpl);
+    var prim = $('#pdfColorPrimary');
+    var primT = $('#pdfColorPrimaryText');
+    var bg = $('#pdfColorBackground');
+    var bgT = $('#pdfColorBackgroundText');
+    if (prim) prim.value = colors.primary;
+    if (primT) primT.value = colors.primary;
+    if (bg) bg.value = colors.background;
+    if (bgT) bgT.value = colors.background;
+    updatePdfColorPreview();
+  }
+  function updatePdfColorPreview() {
+    var prim = $('#pdfColorPrimary');
+    var bg = $('#pdfColorBackground');
+    if (!prim || !bg) return;
+    var pe = $('#pdfColorPreviewPrimary');
+    var be = $('#pdfColorPreviewBackground');
+    if (pe) pe.style.background = prim.value;
+    if (be) be.style.background = bg.value;
+    var err = $('#pdfColorError');
+    if (err) { err.textContent = ''; err.hidden = true; }
+  }
   function renderSettings() {
     renderRates();
+    renderPdfSettings();
     renderCompanyFields();
     $$('input[name="themePref"]').forEach(function (r) { r.checked = r.value === state.settings.theme; });
   }
@@ -5353,6 +6497,60 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     updatePreview();
     renderLines();
     toast('Tarifs et frais fixes restaurés par défaut.', 'ok');
+  });
+
+  $$('input[name="pdfTemplate"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      state.settings.pdfTemplate = C.normalizeTemplateId(r.value);
+      saveNow();
+      /* Sans personnalisation, les sélecteurs suivent la palette du modèle. */
+      renderPdfSettings();
+      toast('Modèle PDF ' + (r.value === '2' ? '2 — Référence' : '1 — Classique') + ' sélectionné.', 'ok');
+    });
+  });
+
+  function bindPdfColorInput(colorSel, textSel, key) {
+    var colorInp = $(colorSel);
+    var textInp = $(textSel);
+    if (!colorInp || !textInp) return;
+    colorInp.addEventListener('input', function () {
+      var hex = colorInp.value.toLowerCase();
+      state.settings.pdfColorsCustom = true;
+      state.settings.pdfColors[key] = hex;
+      textInp.value = hex;
+      saveNow();
+      updatePdfColorPreview();
+    });
+    textInp.addEventListener('input', function () {
+      var hex = C.normalizeHexColor(textInp.value.trim());
+      var err = $('#pdfColorError');
+      if (!hex) {
+        textInp.classList.add('is-invalid');
+        if (err) { err.textContent = 'Couleur invalide : utilisez le format #RRGGBB (ex. #0070c0).'; err.hidden = false; }
+        return;
+      }
+      textInp.classList.remove('is-invalid');
+      state.settings.pdfColorsCustom = true;
+      state.settings.pdfColors[key] = hex;
+      colorInp.value = hex;
+      saveNow();
+      if (err) { err.textContent = ''; err.hidden = true; }
+      updatePdfColorPreview();
+    });
+  }
+  bindPdfColorInput('#pdfColorPrimary', '#pdfColorPrimaryText', 'primary');
+  bindPdfColorInput('#pdfColorBackground', '#pdfColorBackgroundText', 'background');
+  $('#btnResetPdfColors').addEventListener('click', function () {
+    /* Retour aux palettes d'origine de chaque modèle. */
+    state.settings.pdfColorsCustom = false;
+    state.settings.pdfColors = {
+      primary: C.DEFAULT_PDF_COLORS.primary,
+      background: C.DEFAULT_PDF_COLORS.background
+    };
+    saveNow();
+    renderPdfSettings();
+    toast('Couleurs PDF par défaut restaurées.', 'ok');
   });
 
   $$('input[name="themePref"]').forEach(function (r) {
@@ -5631,6 +6829,39 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     showExportDialog({ type: 'archive', id: id }, q.client, q.clientStatus, q.mockup || null, q.pose || null);
   }
   $('#btnExport').addEventListener('click', openExport);
+  $('#btnViewer').addEventListener('click', function () {
+    showViewer({ type: 'current' });
+  });
+  $('#viewerPrev').addEventListener('click', function () {
+    if (!viewerState.pdf || viewerState.page <= 0) return;
+    viewerState.page--;
+    renderViewerPage().catch(function (e) { toast('Page impossible à afficher : ' + e.message, 'err'); });
+  });
+  $('#viewerNext').addEventListener('click', function () {
+    if (!viewerState.pdf || viewerState.page >= viewerState.pdf.numPages - 1) return;
+    viewerState.page++;
+    renderViewerPage().catch(function (e) { toast('Page impossible à afficher : ' + e.message, 'err'); });
+  });
+  $('#viewerZoomIn').addEventListener('click', function () {
+    viewerState.fit = 'zoom';
+    viewerState.zoom = Math.min(4, C.round2((viewerState.scale || 1) * 1.25));
+    renderViewerPage().catch(function (e) { toast('Zoom impossible : ' + e.message, 'err'); });
+  });
+  $('#viewerZoomOut').addEventListener('click', function () {
+    viewerState.fit = 'zoom';
+    viewerState.zoom = Math.max(0.2, C.round2((viewerState.scale || 1) / 1.25));
+    renderViewerPage().catch(function (e) { toast('Zoom impossible : ' + e.message, 'err'); });
+  });
+  $('#viewerFitWidth').addEventListener('click', function () {
+    viewerState.fit = 'width';
+    renderViewerPage().catch(function (e) { toast('Affichage impossible : ' + e.message, 'err'); });
+  });
+  $('#viewerFitPage').addEventListener('click', function () {
+    viewerState.fit = 'page';
+    renderViewerPage().catch(function (e) { toast('Affichage impossible : ' + e.message, 'err'); });
+  });
+  $('#viewerRefresh').addEventListener('click', refreshViewer);
+  $('#viewerSave').addEventListener('click', saveViewerPdf);
   $('#exportBilledTo').addEventListener('input', updateExportFilename);
   if ($('#exportMockupPrice')) $('#exportMockupPrice').addEventListener('input', updateExportExtrasPreview);
   if ($('#exportMockupDiscount')) $('#exportMockupDiscount').addEventListener('input', updateExportExtrasPreview);
@@ -5683,6 +6914,9 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     setTimeout(async function () {
       try {
         var out;
+        var exportTemplate = C.normalizeTemplateId(state.settings.pdfTemplate);
+        var exportColors = C.effectivePdfColors(state.settings, exportTemplate);
+        var exportPalette = { primary: exportColors.primary, background: exportColors.background };
         if (exportContext.type === 'archive') {
           var q = quoteById(exportContext.id);
           if (!q) throw new Error('Devis introuvable dans l\'historique.');
@@ -5690,7 +6924,9 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
             client: billedTo,
             clientStatus: status,
             mockup: mockupSnap,
-            pose: poseSnap
+            pose: poseSnap,
+            template: exportTemplate,
+            pdfColors: exportPalette
           });
           out = {
             bytes: C.buildPdf(doc),
@@ -5712,9 +6948,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
         if (exportContext.type === 'archive') {
           if (savedPdfPath) {
             var qArch = quoteById(exportContext.id);
-            if (qArch && qArch.pdfPath !== savedPdfPath) {
+            if (qArch) {
+              var newFp = C.pdfDataFingerprint(qArch, exportTemplate, exportPalette);
+              var changed = qArch.pdfPath !== savedPdfPath || qArch.pdfFingerprint !== newFp;
               qArch.pdfPath = savedPdfPath;
-              saveNow();
+              qArch.pdfTemplate = exportTemplate;
+              qArch.pdfColors = Object.assign({}, exportPalette);
+              qArch.pdfFingerprint = newFp;
+              if (changed) saveNow();
             }
           }
         } else {
@@ -6697,18 +7938,25 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     var R = C.DEFAULT_RATES;
     var base = { qty: 1, rates: R };
 
-    /* Tarifs de référence : 2 m × 90 cm = 1,80 m² */
-    t('normale 200 m × 90 cm', Object.assign({}, base, { type: 'normale', length: '200', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 5400, lm: 2, wm: 0.9 });
-    t('vinyle 200 m × 90 cm', Object.assign({}, base, { type: 'vinyle', length: '200', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 6300 });
-    t('découpe 200 m × 90 cm', Object.assign({}, base, { type: 'decoupe', length: '200', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 7200 });
-    t('microperforé 200 m × 90 cm', Object.assign({}, base, { type: 'microperfore', length: '200', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 9000 });
-    t('transparent 200 m × 90 cm', Object.assign({}, base, { type: 'transparent', length: '200', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 9000 });
+    /* Tarifs de référence : 2 m × 90 cm = 1,80 m² (saisie naturelle) */
+    t('normale 2 m × 90 cm', Object.assign({}, base, { type: 'normale', length: '2', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 5400, lm: 2, wm: 0.9 });
+    t('vinyle 2 m × 90 cm', Object.assign({}, base, { type: 'vinyle', length: '2', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 6300 });
+    t('découpe 2 m × 90 cm', Object.assign({}, base, { type: 'decoupe', length: '2', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 7200 });
+    t('microperforé 2 m × 90 cm', Object.assign({}, base, { type: 'microperfore', length: '2', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 9000 });
+    t('transparent 2 m × 90 cm', Object.assign({}, base, { type: 'transparent', length: '2', width: '90', lUnit: 'm', wUnit: 'cm' }), { surface: 1.8, amount: 9000 });
 
-    /* Centièmes de mètre */
-    t('280 m → 2,80 m', Object.assign({}, base, { type: 'vinyle', length: '280', width: '95', lUnit: 'm', wUnit: 'cm' }), { surface: 2.66, amount: 9310, lm: 2.8, wm: 0.95 });
-    t('95 m → 0,95 m', Object.assign({}, base, { type: 'normale', length: '95', width: '100', lUnit: 'm', wUnit: 'cm' }), { surface: 0.95, amount: 2850, lm: 0.95 });
-    t('125 m → 1,25 m', Object.assign({}, base, { type: 'normale', length: '125', width: '200', lUnit: 'm', wUnit: 'm' }), { surface: 2.5, amount: 7500, lm: 1.25, wm: 2 });
-    t('1000 m → 10,00 m', Object.assign({}, base, { type: 'normale', length: '1000', width: '100', lUnit: 'm', wUnit: 'cm' }), { surface: 10, amount: 30000, lm: 10 });
+    /* Exemple métier V2.2.3 : 2 m × 25 cm = 0,5 m² ; à 6 000 FCFA/m² = 3 000 FCFA */
+    t('référence 2 m × 25 cm = 0,5 m²', Object.assign({}, base, { type: 'normale', length: '2', width: '25', lUnit: 'm', wUnit: 'cm', rates: Object.assign({}, R, { normale: 6000 }) }), { surface: 0.5, amount: 3000, lm: 2, wm: 0.25 });
+    t('référence 2 m × 90 cm = 1,8 m²', Object.assign({}, base, { type: 'normale', length: '2', width: '90', lUnit: 'm', wUnit: 'cm', rates: Object.assign({}, R, { normale: 6000 }) }), { surface: 1.8, amount: 10800, lm: 2, wm: 0.9 });
+    t('référence 1,5 m × 25 cm = 0,375 m²', Object.assign({}, base, { type: 'normale', length: '1,5', width: '25', lUnit: 'm', wUnit: 'cm' }), { surface: 0.375, amount: 1125, lm: 1.5, wm: 0.25 });
+    t('référence 250 cm = 2,5 m', Object.assign({}, base, { type: 'normale', length: '250', width: '100', lUnit: 'cm', wUnit: 'cm' }), { surface: 2.5, amount: 7500, lm: 2.5 });
+
+    /* Saisie naturelle en mètres : la valeur saisie = la valeur en mètres */
+    t('2 m → 2 m', Object.assign({}, base, { type: 'vinyle', length: '2', width: '100', lUnit: 'm', wUnit: 'cm' }), { surface: 2, lm: 2 });
+    t('2,8 m (virgule)', Object.assign({}, base, { type: 'vinyle', length: '2,8', width: '95', lUnit: 'm', wUnit: 'cm' }), { surface: 2.66, amount: 9310, lm: 2.8, wm: 0.95 });
+    t('0,95 m', Object.assign({}, base, { type: 'normale', length: '0,95', width: '100', lUnit: 'm', wUnit: 'cm' }), { surface: 0.95, amount: 2850, lm: 0.95 });
+    t('1,25 m × 2 m', Object.assign({}, base, { type: 'normale', length: '1,25', width: '2', lUnit: 'm', wUnit: 'm' }), { surface: 2.5, amount: 7500, lm: 1.25, wm: 2 });
+    t('10 m × 1 m', Object.assign({}, base, { type: 'normale', length: '10', width: '100', lUnit: 'm', wUnit: 'cm' }), { surface: 10, amount: 30000, lm: 10 });
     t('2,5 m (virgule)', Object.assign({}, base, { type: 'vinyle', length: '2,5', width: '1,2', lUnit: 'm', wUnit: 'm' }), { surface: 3, amount: 10500, lm: 2.5 });
     t('2.5 m (point)', Object.assign({}, base, { type: 'vinyle', length: '2.5', width: '1,2', lUnit: 'm', wUnit: 'm' }), { surface: 3, amount: 10500, lm: 2.5 });
 
@@ -6718,24 +7966,33 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     t('cm 280 → 280 cm', Object.assign({}, base, { type: 'normale', length: '280', width: '100', lUnit: 'cm', wUnit: 'cm' }), { surface: 2.8, amount: 8400, lm: 2.8 });
     t('cm 125 → 125 cm', Object.assign({}, base, { type: 'normale', length: '125', width: '100', lUnit: 'cm', wUnit: 'cm' }), { surface: 1.25, amount: 3750, lm: 1.25 });
 
+    /* Changement d'unité : la valeur saisie n'est jamais réécrite ni reconvertie
+       silencieusement ; seule l'interprétation change (25 cm → 0,25 m en m). */
+    results.push({
+      test: 'changement d\'unité : saisie 25 conservée, interprétation 0,25 m',
+      surface: '', montant: '', attendu: '25 → 0,25 m', source: '',
+      ok: C.parseDimension('25', 'cm').meters === 0.25 && C.parseDimension('25', 'm').meters === 25
+    });
+
     /* Quantité */
-    t('quantité 3', Object.assign({}, base, { type: 'normale', length: '200', width: '90', lUnit: 'm', wUnit: 'cm', qty: 3 }), { surface: 1.8, amount: 16200 });
+    t('quantité 3', Object.assign({}, base, { type: 'normale', length: '2', width: '90', lUnit: 'm', wUnit: 'cm', qty: 3 }), { surface: 1.8, amount: 16200 });
 
     /* Valeurs refusées */
     terr('vide', Object.assign({}, base, { type: 'normale', length: '', width: '90', lUnit: 'm', wUnit: 'cm' }));
     terr('texte', Object.assign({}, base, { type: 'normale', length: 'abc', width: '90', lUnit: 'm', wUnit: 'cm' }));
     terr('zéro', Object.assign({}, base, { type: 'normale', length: '0', width: '90', lUnit: 'm', wUnit: 'cm' }));
-    terr('négatif', Object.assign({}, base, { type: 'normale', length: '-200', width: '90', lUnit: 'm', wUnit: 'cm' }));
-    terr('20000 m = 200 m (limite 100 m)', Object.assign({}, base, { type: 'normale', length: '20000', width: '90', lUnit: 'm', wUnit: 'cm' }));
+    terr('négatif', Object.assign({}, base, { type: 'normale', length: '-2', width: '90', lUnit: 'm', wUnit: 'cm' }));
+    terr('101 m (limite 100 m)', Object.assign({}, base, { type: 'normale', length: '101', width: '90', lUnit: 'm', wUnit: 'cm' }));
     terr('28000 cm = 280 m (limite 100 m)', Object.assign({}, base, { type: 'normale', length: '28000', width: '90', lUnit: 'cm', wUnit: 'cm' }));
     terr('2,5,5 invalide', Object.assign({}, base, { type: 'normale', length: '2,5,5', width: '90', lUnit: 'm', wUnit: 'cm' }));
-    terr('quantité 0', Object.assign({}, base, { type: 'normale', length: '200', width: '90', lUnit: 'm', wUnit: 'cm', qty: '0' }));
-    terr('quantité décimale', Object.assign({}, base, { type: 'normale', length: '200', width: '90', lUnit: 'm', wUnit: 'cm', qty: '2,5' }));
+    terr('quantité 0', Object.assign({}, base, { type: 'normale', length: '2', width: '90', lUnit: 'm', wUnit: 'cm', qty: '0' }));
+    terr('quantité décimale', Object.assign({}, base, { type: 'normale', length: '2', width: '90', lUnit: 'm', wUnit: 'cm', qty: '2,5' }));
 
-    /* Aller-retour formulaire ↔ mètres */
+    /* Aller-retour formulaire ↔ mètres (saisie naturelle) */
     var roundTrips = [
-      [2, 'm', '200'], [2.8, 'm', '280'], [0.95, 'm', '95'], [10, 'm', '1000'], [2.5, 'm', '250'],
-      [0.95, 'cm', '95'], [2.8, 'cm', '280'], [1.25, 'cm', '125']
+      [2, 'm', '2'], [2.8, 'm', '2,8'], [0.95, 'm', '0,95'], [10, 'm', '10'], [2.5, 'm', '2,5'],
+      [1.5, 'm', '1,5'], [0.9, 'm', '0,9'],
+      [0.95, 'cm', '95'], [2.8, 'cm', '280'], [1.25, 'cm', '125'], [0.25, 'cm', '25']
     ];
     roundTrips.forEach(function (rt) {
       var entry = C.entryFromMeters(rt[0], rt[1]);

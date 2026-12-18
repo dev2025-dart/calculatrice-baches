@@ -321,9 +321,10 @@ function createFakeLocalStorage(initial) {
     await bridge.backupBeforeRestore('{"n":1}');
     await bridge.exportFile({ suggestedName: 'Devis.pdf', filterName: 'PDF', extensions: ['pdf'], bytes: [1, 2, 3] });
     await bridge.openExistingPdf('C:\\temp\\Devis.pdf');
+    await bridge.readExistingPdf('C:\\temp\\Devis.pdf');
     await bridge.pickBackupFile();
     assert.deepStrictEqual(seen.map(function (c) { return c.cmd; }),
-      ['storage_load', 'storage_save', 'storage_backup_before_restore', 'export_file', 'open_existing_pdf', 'pick_backup_file']);
+      ['storage_load', 'storage_save', 'storage_backup_before_restore', 'export_file', 'open_existing_pdf', 'read_existing_pdf', 'pick_backup_file']);
     assert.deepStrictEqual(seen[0].args, { slot: 'state' });
     assert.deepStrictEqual(seen[1].args, { slot: 'state', content: '{"n":1}' });
     assert.deepStrictEqual(seen[2].args, { content: '{"n":1}' });
@@ -331,7 +332,8 @@ function createFakeLocalStorage(initial) {
       request: { suggestedName: 'Devis.pdf', filterName: 'PDF', extensions: ['pdf'], bytes: [1, 2, 3] }
     });
     assert.deepStrictEqual(seen[4].args, { path: 'C:\\temp\\Devis.pdf' });
-    assert.strictEqual(seen[5].args, undefined);
+    assert.deepStrictEqual(seen[5].args, { path: 'C:\\temp\\Devis.pdf' });
+    assert.strictEqual(seen[6].args, undefined);
   });
 
   await test('détection Tauri : absente en navigateur, invoke lié en Tauri', function () {

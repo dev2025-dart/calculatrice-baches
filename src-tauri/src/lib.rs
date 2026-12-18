@@ -47,6 +47,7 @@ pub fn run() {
             storage::storage_backup_before_restore,
             transfer::export_file,
             transfer::open_existing_pdf,
+            transfer::read_existing_pdf,
             transfer::pick_backup_file,
             updater::updater_check,
             updater::updater_install,

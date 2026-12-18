@@ -53,8 +53,8 @@ const desktopVerMatch = indexHtml.match(/var DESKTOP_APP_VERSION = '([^']+)';/);
 const desktopVersion = desktopVerMatch ? desktopVerMatch[1] : '';
 
 check(
-  cargoVersion === '2.2.2' && tauriConf.version === '2.2.2' && desktopVersion === '2.2.2',
-  'versions-aligned-2.2.2',
+  cargoVersion === '2.2.3' && tauriConf.version === '2.2.3' && desktopVersion === '2.2.3',
+  'versions-aligned-2.2.3',
   `cargo=${cargoVersion}, tauri=${tauriConf.version}, html=${desktopVersion}`
 );
 

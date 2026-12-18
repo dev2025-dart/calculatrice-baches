@@ -132,7 +132,7 @@
 
   function createUpdaterController(options) {
     options = options || {};
-    var currentVersion = String(options.currentVersion || '2.2.2');
+    var currentVersion = String(options.currentVersion || '2.2.3');
     var configured = !!options.configured;
     var bridge = options.bridge || null;
     var flushStorage = typeof options.flushStorage === 'function' ? options.flushStorage : function () { return Promise.resolve(); };
