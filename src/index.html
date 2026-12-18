@@ -319,6 +319,8 @@ svg{display:block}
 }
 .quote-client label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;white-space:nowrap}
 .quote-client .input{padding:6px 9px;font-size:13px}
+.quote-client .quote-client-name{flex:1 1 auto;min-width:0}
+.quote-client .quote-client-number{flex:0 1 160px;min-width:90px}
 .line-form{padding:4px 16px 16px}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .form-row.one{grid-template-columns:1fr}
@@ -1080,8 +1082,10 @@ html.is-storage-blocked body>main{display:none}
         </div>
 
         <div class="quote-client">
-          <label for="quoteClient">Client</label>
-          <input class="input" id="quoteClient" autocomplete="off" placeholder="Nom du client (facultatif)" aria-label="Nom du client">
+          <label for="quoteClient">Nom client</label>
+          <input class="input quote-client-name" id="quoteClient" autocomplete="off" placeholder="Nom du client (facultatif)" aria-label="Nom du client">
+          <label for="quoteClientNumber">Numéro</label>
+          <input class="input quote-client-number" id="quoteClientNumber" type="text" inputmode="text" autocomplete="off" maxlength="40" placeholder="Numéro (facultatif)" aria-label="Numéro du client">
         </div>
 
         <form class="line-form" id="lineForm" novalidate>
@@ -1778,7 +1782,7 @@ html.is-storage-blocked body>main{display:none}
    ============================================================ */
 'use strict';
 
-var APP_VERSION = '2.2.3';
+var APP_VERSION = '2.2.4';
 var STORAGE_KEY = 'bachecalc.state.v2';
 var DEFAULT_MOCKUP_PRICE = 5000;
 var DEFAULT_POSE_PRICE = 5000;
@@ -1919,6 +1923,12 @@ function designationText(label, lm, wm) {
 function normalizeClientStatus(s) {
   var v = cleanText(s);
   return (v === 'Entreprise' || v === 'Particulier') ? v : '';
+}
+/* Numéro du client : texte libre (téléphone, indicatif, espaces, signes de
+   présentation). Jamais converti en nombre ; longueur bornée. */
+function normalizeClientNumber(v) {
+  var s = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ');
+  return s.replace(/\s+/g, ' ').trim().slice(0, 40);
 }
 
 /* ---------- Calcul d'une ligne ---------- */
@@ -2107,6 +2117,7 @@ function normalizeArchivedQuote(raw) {
     date: date,
     client: cleanText(raw.client),
     clientStatus: normalizeClientStatus(raw.clientStatus),
+    clientNumber: normalizeClientNumber(raw.clientNumber),
     createdAt: createdAt,
     updatedAt: updatedAt,
     savedAt: stamp,
@@ -2242,6 +2253,7 @@ function normalizeState(raw) {
   var quoteId = cleanText(quote.id) || ('q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   var client = cleanText(quote.client);
   var clientStatus = normalizeClientStatus(quote.clientStatus);
+  var clientNumber = normalizeClientNumber(quote.clientNumber);
   var quoteDescription = cleanText(quote.description).slice(0, 500);
   /* Horodatage de création : conservé tel quel, sinon midi le jour du devis
      (évite de déplacer un ancien devis dans le mois courant). */
@@ -2314,7 +2326,7 @@ function normalizeState(raw) {
       company: company, logo: logo, stamp: stamp, counter: counter, memory: memory
     },
     lines: lines,
-    quote: { id: quoteId, number: number, date: dateISO, client: client, clientStatus: clientStatus, description: quoteDescription, createdAt: createdAt, savedAt: savedAt, pdfPath: quotePdfPath },
+    quote: { id: quoteId, number: number, date: dateISO, client: client, clientStatus: clientStatus, clientNumber: clientNumber, description: quoteDescription, createdAt: createdAt, savedAt: savedAt, pdfPath: quotePdfPath },
     quotes: (Array.isArray(src.quotes) ? src.quotes : []).map(normalizeArchivedQuote).filter(Boolean),
     reports: (Array.isArray(src.reports) ? src.reports : []).map(normalizeReport).filter(Boolean)
   };
@@ -2433,6 +2445,7 @@ function buildDocModel(state, opts) {
     number: state.quote.number,
     client: opts.client != null ? cleanText(opts.client) : (state.quote.client || ''),
     clientStatus: normalizeClientStatus(opts.clientStatus != null ? opts.clientStatus : state.quote.clientStatus),
+    clientNumber: normalizeClientNumber(opts.clientNumber != null ? opts.clientNumber : state.quote.clientNumber),
     description: opts.description != null ? cleanText(opts.description) : cleanText(state.quote.description),
     dateISO: state.quote.date,
     lines: rows,
@@ -2549,6 +2562,7 @@ function archiveQuote(state, stamp, opts) {
     date: state.quote.date,
     client: state.quote.client || '',
     clientStatus: normalizeClientStatus(opts.clientStatus != null ? opts.clientStatus : state.quote.clientStatus),
+    clientNumber: normalizeClientNumber(opts.clientNumber != null ? opts.clientNumber : state.quote.clientNumber),
     description: opts.description != null ? cleanText(opts.description) : cleanText(state.quote.description),
     createdAt: state.quote.createdAt || ts,
     updatedAt: ts,
@@ -2581,6 +2595,7 @@ function currentQuoteLike(state, opts) {
     date: state.quote.date,
     client: state.quote.client || '',
     clientStatus: state.quote.clientStatus || '',
+    clientNumber: normalizeClientNumber(opts && opts.clientNumber != null ? opts.clientNumber : state.quote.clientNumber),
     description: (opts && opts.description != null) ? cleanText(opts.description) : cleanText(state.quote.description),
     lines: state.lines
   };
@@ -2638,6 +2653,7 @@ function docFromArchive(q, logo, stamp, opts) {
     number: q.number,
     client: opts.client != null ? cleanText(opts.client) : (q.client || ''),
     clientStatus: normalizeClientStatus(opts.clientStatus != null ? opts.clientStatus : q.clientStatus),
+    clientNumber: normalizeClientNumber(opts.clientNumber != null ? opts.clientNumber : q.clientNumber),
     description: opts.description != null ? cleanText(opts.description) : cleanText(q.description),
     dateISO: q.date,
     lines: rows,
@@ -2926,6 +2942,23 @@ function fitSize(text, maxWidth, base, style, min, family) {
   return size;
 }
 
+/* Retour à la ligne avec césure des mots trop longs pour la largeur donnée. */
+function wrapTextHard(text, maxWidth, size, style, family) {
+  var base = wrapText(text, maxWidth, size, style, family);
+  var out = [];
+  base.forEach(function (line) {
+    var s = line;
+    while (pdfWidth(s, size, style, family) > maxWidth && s.length > 1) {
+      var cut = s.length;
+      while (cut > 1 && pdfWidth(s.slice(0, cut), size, style, family) > maxWidth) cut--;
+      out.push(s.slice(0, cut));
+      s = s.slice(cut).replace(/^\s+/, '');
+    }
+    if (s) out.push(s);
+  });
+  return out.length ? out : [''];
+}
+
 /* --- Toile PDF : pages, texte, tracés, images --- */
 function createPdfCanvas(width, height) {
   var canvas = { W: width, H: height, pages: [], images: [] };
@@ -2941,7 +2974,9 @@ function createPdfCanvas(width, height) {
     return 'regular';
   }
   function fontRef(style, family) {
-    if (family === 'helvetica') return (style === 'bold' || style === 'bolditalic') ? 'F6' : 'F5';
+    if (family === 'helvetica') {
+      return style === 'bolditalic' ? 'F8' : style === 'bold' ? 'F6' : style === 'italic' ? 'F7' : 'F5';
+    }
     return style === 'bold' ? 'F2' : style === 'italic' ? 'F3' : style === 'bolditalic' ? 'F4' : 'F1';
   }
 
@@ -3047,7 +3082,9 @@ function createPdfCanvas(width, height) {
     /* Polices Helvetica (modèle 2) : mêmes métriques que la référence. */
     setObj(7, B('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'));
     setObj(8, B('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));
-    num = 8;
+    setObj(9, B('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>'));
+    setObj(10, B('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /WinAnsiEncoding >>'));
+    num = 10;
 
     var imageNums = {};
     canvas.images.forEach(function (im) {
@@ -3071,7 +3108,7 @@ function createPdfCanvas(width, height) {
     setObj(2, B('<< /Type /Pages /Count ' + canvas.pages.length + ' /Kids [' + kids + '] >>'));
 
     var xobjRefs = Object.keys(imageNums).map(function (k) { return '/' + k + ' ' + imageNums[k] + ' 0 R'; }).join(' ');
-    var resources = '<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R >>'
+    var resources = '<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R >>'
       + (xobjRefs ? ' /XObject << ' + xobjRefs + ' >>' : '') + ' >>';
 
     canvas.pages.forEach(function (p, i) {
@@ -3252,6 +3289,7 @@ function pdfFingerprintParts(quoteLike, template, colors) {
     date: quoteLike.date || '',
     client: quoteLike.client || '',
     clientStatus: quoteLike.clientStatus || '',
+    clientNumber: quoteLike.clientNumber || '',
     description: quoteLike.description || '',
     lines: (quoteLike.lines || []).map(function (l) {
       return [l.type, round3(Number(l.lm) || 0), round3(Number(l.wm) || 0), Number(l.qty) || 1, round3(Number(l.surface) || 0)];
@@ -3505,18 +3543,58 @@ function pdfNoteItemsHeight(items) {
   return h;
 }
 
-function pdfCompanyLines(company, primaryColor) {
+/* Lignes du bloc entreprise du modèle 1. Le texte est mesuré avec les métriques
+   PDF et replié dans la largeur disponible ; au-delà d'une limite raisonnable
+   de lignes, la dernière est tronquée proprement par des points de suspension.
+   Les données d'origine ne sont jamais modifiées : seule leur représentation
+   dans le document est bornée. */
+var PDF_COMPANY_MAX_LINES = 20;
+function pdfCompanyLines(company, primaryColor, maxWidth) {
+  var maxW = Number(maxWidth) > 0 ? Number(maxWidth) : 418;
   var lines = [];
-  if (company.name) lines.push({ text: company.name, size: 18, bold: true, color: primaryColor || PDF_BLUE });
-  if (company.slogan) lines.push({ text: company.slogan, size: 12, italic: true });
-  if (company.description) lines.push({ text: company.description, size: 12 });
-  if (company.phone) lines.push({ text: 'Tel : ' + company.phone, size: 12 });
-  if (company.address) {
-    String(company.address).split(/\r?\n/).filter(function (s) { return s.trim(); }).forEach(function (a, i) {
-      lines.push({ text: (i === 0 ? 'Adresse : ' : '') + a, size: 12 });
+  function ellipsize(text, size, style) {
+    var cut = String(text == null ? '' : text).replace(/\s+$/, '');
+    while (cut.length > 0 && pdfWidth(cut + '…', size, style) > maxW) cut = cut.slice(0, -1).replace(/\s+$/, '');
+    return cut + '…';
+  }
+  function pushWrapped(text, size, opts) {
+    opts = opts || {};
+    var style = opts.bold ? 'bold' : (opts.italic ? 'italic' : 'regular');
+    var wrapped = wrapTextHard(text, maxW, size, style);
+    if (opts.maxLines && wrapped.length > opts.maxLines) {
+      wrapped = wrapped.slice(0, opts.maxLines);
+      wrapped[wrapped.length - 1] = ellipsize(wrapped[wrapped.length - 1], size, style);
+    }
+    wrapped.forEach(function (t) {
+      lines.push({
+        text: t, size: size,
+        bold: !!opts.bold, italic: !!opts.italic,
+        color: opts.color || null
+      });
     });
   }
-  if (company.email) lines.push({ text: 'E-mail : ' + company.email, size: 12 });
+  if (company.name) {
+    var nameSize = fitSize(company.name, maxW, 18, 'bold', 12);
+    lines.push({
+      text: truncateTo(company.name, maxW, nameSize, 'bold'),
+      size: nameSize, bold: true, color: primaryColor || PDF_BLUE
+    });
+  }
+  if (company.slogan) pushWrapped(company.slogan, 12, { italic: true, maxLines: 2 });
+  if (company.description) pushWrapped(company.description, 12, { maxLines: 8 });
+  if (company.phone) pushWrapped('Tel : ' + company.phone, 12, { maxLines: 2 });
+  if (company.address) {
+    String(company.address).split(/\r?\n/).filter(function (s) { return s.trim(); }).forEach(function (a, i) {
+      pushWrapped((i === 0 ? 'Adresse : ' : '') + a, 12, { maxLines: 2 });
+    });
+  }
+  if (company.email) pushWrapped('E-mail : ' + company.email, 12, { maxLines: 2 });
+  if (lines.length > PDF_COMPANY_MAX_LINES) {
+    lines = lines.slice(0, PDF_COMPANY_MAX_LINES);
+    var last = lines[lines.length - 1];
+    var lastStyle = last.bold ? 'bold' : (last.italic ? 'italic' : 'regular');
+    last.text = ellipsize(last.text, last.size, lastStyle);
+  }
   return lines;
 }
 
@@ -3556,7 +3634,7 @@ function buildPdfModel1(doc, theme) {
   }
 
   function drawCompanyBlock(base) {
-    var lines = pdfCompanyLines(company, theme.primary);
+    var lines = pdfCompanyLines(company, theme.primary, RIGHT - LEFT);
     var y = base;
     lines.forEach(function (ln) {
       P.text(ln.text, LEFT, H - y, {
@@ -3590,7 +3668,7 @@ function buildPdfModel1(doc, theme) {
 
   function companyMaxWidth() {
     var maxW = 0;
-    pdfCompanyLines(company, theme.primary).forEach(function (ln) {
+    pdfCompanyLines(company, theme.primary, RIGHT - LEFT).forEach(function (ln) {
       var st = ln.bold ? 'bold' : (ln.italic ? 'italic' : 'regular');
       var w = pdfWidth(ln.text, ln.size, st);
       if (w > maxW) maxW = w;
@@ -3604,8 +3682,11 @@ function buildPdfModel1(doc, theme) {
   var clientStatus = normalizeClientStatus(doc.clientStatus);
   var clientBottom = 0;
   if (doc.client || clientStatus) {
-    /* Colonne droite à côté du bloc entreprise, ou en dessous si le bloc entreprise atteint x=365. */
-    var clientBase = companyMaxWidth() > (365 - LEFT - 14)
+    /* Colonne droite à côté du bloc entreprise uniquement s'il est assez court
+       et étroit ; sinon le bloc client passe sous l'entreprise (aucun
+       chevauchement, y compris avec une description repliée sur plusieurs lignes). */
+    var companyBlockTall = (companyBottom - companyBase) > 30;
+    var clientBase = (companyMaxWidth() > (365 - LEFT - 14) || companyBlockTall)
       ? Math.max(companyBase + 41, companyBottom + 28)
       : (companyBase + 30);
     P.text('Facturé à', 365, H - clientBase, { size: 18, bold: true, color: '0.05 0.05 0.05' });
@@ -3861,6 +3942,10 @@ function buildPdfModel2(doc, theme) {
   var W = M2.W, H = M2.H;
   var P = createPdfCanvas(W, H);
   var company = doc.company || {};
+  /* Signature : même mécanisme que le modèle 1 (tampon officiel configuré
+     dans les paramètres, image facultative ; jamais de signature inventée). */
+  var stampImg = doc.stamp ? imageFromDataUrl(doc.stamp.dataUrl) : null;
+  var stampName = stampImg ? P.addImage(stampImg) : null;
   var primary = theme.primary;                 /* navy #1e3a8a par défaut */
   var background = theme.background;           /* navy #1e3a8a par défaut */
   var onBackground = theme.onBackground;       /* blanc sur fond sombre */
@@ -3880,6 +3965,7 @@ function buildPdfModel2(doc, theme) {
     return P.text(text, x, Y(baselineTop), {
       size: size, color: color, family: FAM,
       bold: !!opts.bold, italic: !!opts.italic,
+      underline: !!opts.underline,
       align: opts.align
     });
   }
@@ -3890,10 +3976,14 @@ function buildPdfModel2(doc, theme) {
     P.line(x1, H - top1, x2, H - top2, color, lw);
   }
 
+  var HEADER_MAX_W = 330;
   var companyName = cleanText(company.name);
-  var subtitle = cleanText(company.slogan) || cleanText(company.description);
+  var slogan = cleanText(company.slogan);
+  var description = cleanText(company.description);
   var tel = cleanText(company.phone);
-  var address = String(company.address || '').split(/\r?\n/).map(cleanText).filter(Boolean)[0] || '';
+  var email = cleanText(company.email);
+  var addressLines = String(company.address || '').split(/\r?\n/).map(cleanText).filter(Boolean);
+  var address = addressLines[0] || '';
 
   function footer() {
     var msg = 'Merci pour votre confiance';
@@ -3901,12 +3991,40 @@ function buildPdfModel2(doc, theme) {
     T(msg, W / 2, 756.46, 9, primary, { align: 'center' });
   }
 
-  /* --- En-tête de première page (identique à la référence) --- */
+  /* --- En-tête société : nom, slogan, description, téléphone, adresse,
+         e-mail. Bloc borné en largeur et en hauteur pour ne jamais déborder
+         sur la colonne DEVIS / N° / Date ni sur le filet de séparation. --- */
   function drawFirstHeader() {
-    if (companyName) T(companyName, M2.L, 54.36, 20, primary);
-    if (subtitle) T(subtitle, M2.L, 72.18, 10, ACCENT);
-    if (tel) T('Tel: ' + tel, M2.L, 86.46, 9, SLATE700);
-    if (address) T('Adresse: ' + address, M2.L, 98.46, 9, SLATE700);
+    var y = 54.36;
+    if (companyName) {
+      var nameSize = fitSize(companyName, HEADER_MAX_W, 20, 'regular', 12, FAM);
+      T(companyName, M2.L, y, nameSize, primary);
+      y = 71.5;
+    }
+    if (slogan) {
+      T(truncateTo(slogan, HEADER_MAX_W, 10, 'regular', FAM), M2.L, y, 10, ACCENT);
+      y += 11;
+    }
+    if (description) {
+      var descAll = wrapText(description, HEADER_MAX_W, 8.5, 'regular', FAM);
+      var descLines = descAll.length > 2
+        ? [descAll[0], truncateTo(descAll.slice(1).join(' '), HEADER_MAX_W, 8.5, 'regular', FAM)]
+        : descAll;
+      descLines.forEach(function (line) {
+        T(line, M2.L, y, 8.5, SLATE700);
+        y += 10.5;
+      });
+    }
+    var smallLines = [];
+    if (tel) smallLines.push({ label: 'Tel: ', value: tel });
+    if (address) smallLines.push({ label: 'Adresse: ', value: address });
+    if (email) smallLines.push({ label: 'E-mail : ', value: email });
+    smallLines.forEach(function (item) {
+      var labelW = pdfWidth(item.label, 9, 'regular', FAM);
+      var value = truncateTo(item.value, HEADER_MAX_W - labelW, 9, 'regular', FAM);
+      T(item.label + value, M2.L, y, 9, SLATE700);
+      y += 10.5;
+    });
     T('DEVIS', M2.R, 57.23, 24, primary, { align: 'right' });
     T('N° : ' + doc.number, M2.R, 77.18, 10, SLATE700, { align: 'right' });
     T('Date : ' + dateFr(doc.dateISO), M2.R, 92.18, 10, SLATE700, { align: 'right' });
@@ -3926,7 +4044,15 @@ function buildPdfModel2(doc, theme) {
       T(client, M2.L, 167.18, cSize, SLATE700);
     }
     var status = normalizeClientStatus(doc.clientStatus);
-    if (status) T('Statut : ' + status, M2.L, 181.46, 9, SLATE500);
+    var clientNumber = normalizeClientNumber(doc.clientNumber);
+    var subY = 181.46;
+    if (clientNumber) {
+      var numLabel = 'Numéro : ';
+      var numW = pdfWidth(numLabel, 9, 'regular', FAM);
+      T(numLabel + truncateTo(clientNumber, 285 - numW, 9, 'regular', FAM), M2.L, subY, 9, SLATE500);
+      subY += 13;
+    }
+    if (status) T('Statut : ' + status, M2.L, subY, 9, SLATE500);
 
     /* Encadré des montants : (340,140)-(555,205), fond fixe #f8fafc. */
     rectTop(340, 140, 215, 65, PANEL);
@@ -3988,7 +4114,9 @@ function buildPdfModel2(doc, theme) {
     }
     return rows.map(function (r) {
       var designation = r.designation || designationText(r.typeLabel, r.lm, r.wm);
-      var pu = (r.isMockup || r.isPose) ? Number(r.unitPrice || 0) : Math.round(r.surface * r.rate);
+      var pu = r.pu != null
+        ? Number(r.pu)
+        : ((r.isMockup || r.isPose) ? Number(r.unitPrice || 0) : Math.round(r.surface * r.rate));
       return {
         designation: designation,
         lines: wrapText(designation, COL.descMaxW, 8.5, 'regular', FAM),
@@ -4014,6 +4142,37 @@ function buildPdfModel2(doc, theme) {
     return top + h;
   }
 
+  /* --- Signature numérique (même mécanisme que le modèle 1) : libellé
+         souligné en italique et, si un tampon officiel est configuré, son
+         image au-dessus. Aucune signature n'est inventée ; le tampon est
+         l'élément visuel déjà géré par l'application. --- */
+  function drawSignature() {
+    var sigRight = M2.RIGHTS;
+    var titleBaseline = 735;
+    T('Signature Numérique', sigRight, titleBaseline, 11, m2Color('#383838'),
+      { bold: true, italic: true, underline: true, align: 'right' });
+    if (!stampImg) return;
+    var maxW = 168, maxH = 78;
+    var sc = Math.min(maxW / stampImg.w, maxH / stampImg.h);
+    var sW = stampImg.w * sc, sH = stampImg.h * sc;
+    var bottom = titleBaseline - 16;
+    var topImage = bottom - sH;
+    /* Ne jamais empiéter sur le tableau (limite 620 pt). */
+    if (topImage < 620) {
+      var fit = (bottom - 620) / stampImg.h;
+      if (fit > 0) {
+        sW = stampImg.w * fit;
+        sH = stampImg.h * fit;
+        topImage = bottom - sH;
+      } else {
+        sW = 0;
+      }
+    }
+    if (sW > 0 && topImage >= 600) {
+      P.drawImage(stampName, sigRight - sW, H - (topImage + sH), sW, sH);
+    }
+  }
+
   /* --- Page 1 --- */
   P.newPage();
   drawFirstHeader();
@@ -4024,8 +4183,9 @@ function buildPdfModel2(doc, theme) {
   var top = 286.826;
   var rows = rowData();
   var index = 0;
-  /* Zone imprimable : la dernière ligne doit rester au-dessus du pied de page. */
-  var LIMIT = 742;
+  /* Zone imprimable : réserve la place de la signature (et de son tampon)
+     au-dessus du pied de page pour éviter tout chevauchement. */
+  var LIMIT = stampImg ? 620 : 700;
   var pageCount = 1;
   rows.forEach(function (row) {
     var n = row.lines.length;
@@ -4044,7 +4204,10 @@ function buildPdfModel2(doc, theme) {
   });
   lineTop(M2.L, top + 3, M2.R, top + 3, BORDER, 1);
 
-  /* Pied de page sur chaque page ; numérotation discrète si plusieurs pages. */
+  /* Signature sur la dernière page, puis pied de page sur chaque page. */
+  P.selectPage(P.pages.length - 1);
+  drawSignature();
+
   for (var p = 0; p < P.pages.length; p++) {
     P.selectPage(p);
     footer();
@@ -4612,6 +4775,7 @@ var BacheCore = {
   designationText: designationText,
   lineMeters: lineMeters,
   normalizeClientStatus: normalizeClientStatus,
+  normalizeClientNumber: normalizeClientNumber,
   parseDimension: parseDimension,
   entryFromMeters: entryFromMeters,
   MAX_DIM_M: MAX_DIM_M,
@@ -4652,6 +4816,7 @@ var BacheCore = {
   templateDefaults: templateDefaults,
   effectivePdfColors: effectivePdfColors,
   resolvePdfTheme: resolvePdfTheme,
+  pdfWidth: pdfWidth,
   dimensionToMeters: dimensionToMeters,
   pdfDataFingerprint: pdfDataFingerprint,
   pdfFingerprintParts: pdfFingerprintParts,
@@ -4681,7 +4846,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
   'use strict';
 
   var C = window.BacheCore;
-  var DESKTOP_APP_VERSION = '2.2.3';
+  var DESKTOP_APP_VERSION = '2.2.4';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var state;
@@ -5539,6 +5704,9 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     $('#quoteNumber').value = state.quote.number;
     $('#quoteDate').textContent = C.dateLong(state.quote.date);
     if (document.activeElement !== $('#quoteClient')) $('#quoteClient').value = state.quote.client || '';
+    if ($('#quoteClientNumber') && document.activeElement !== $('#quoteClientNumber')) {
+      $('#quoteClientNumber').value = state.quote.clientNumber || '';
+    }
   }
 
   function renderAllQuote() {
@@ -5588,6 +5756,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     save();
     if (currentMode === 'history') renderHistoryLive();
   });
+  if ($('#quoteClientNumber')) {
+    $('#quoteClientNumber').addEventListener('input', function () {
+      /* Texte libre : indicatifs, espaces et signes de présentation conservés. */
+      state.quote.clientNumber = this.value;
+      save();
+      if (currentMode === 'history') renderHistoryLive();
+    });
+  }
 
   $('#btnNewQuote').addEventListener('click', async function () {
     if (state.lines.length) {
@@ -5607,6 +5783,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
       number: C.makeQuoteNumber(state.settings.counter, C.isoToday()),
       date: C.isoToday(),
       client: '',
+      clientNumber: '',
       createdAt: C.nowISO(),
       savedAt: ''
     };
@@ -5617,6 +5794,7 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     $('#fWidth').value = '';
     $('#fQty').value = '1';
     $('#quoteClient').value = '';
+    if ($('#quoteClientNumber')) $('#quoteClientNumber').value = '';
     clearFormError();
     saveNow();
     renderLines();
@@ -5727,12 +5905,14 @@ if (typeof globalThis !== 'undefined') globalThis.BacheCore = BacheCore;
     });
     state.quote = {
       id: q.id, number: q.number, date: q.date, client: q.client,
+      clientNumber: q.clientNumber || '', clientStatus: q.clientStatus || '',
       createdAt: q.createdAt, savedAt: q.savedAt, pdfPath: q.pdfPath || ''
     };
     editingId = null;
     $('#btnAddLine span').textContent = 'Ajouter au devis';
     $('#btnCancelEdit').hidden = true;
     $('#quoteClient').value = q.client || '';
+    if ($('#quoteClientNumber')) $('#quoteClientNumber').value = q.clientNumber || '';
     saveNow();
     setMode('baches');
     renderAllQuote();

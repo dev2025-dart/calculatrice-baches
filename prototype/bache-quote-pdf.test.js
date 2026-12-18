@@ -2,7 +2,7 @@
 
 /*
  * Tests Node métier, maquette, frais de pose, compatibilité des sauvegardes
- * et pagination PDF (v2.2.3).
+ * et pagination PDF (v2.2.4).
  * Exécution : node prototype/bache-quote-pdf.test.js
  */
 
@@ -512,9 +512,107 @@ async function run() {
     }
   });
 
+  await test('modèle 1 : descriptions normales, longues, très longues, vides et mots insécables', async () => {
+    const H = 841.92, LEFT = 94, RIGHT = 512;
+    const normSp = (s) => String(s).replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+    function analyse(st) {
+      const exp = C.buildExport(st, { client: 'Client Test', clientStatus: 'Entreprise', template: '1' });
+      const parsed = C.parsePdfBytes(exp.bytes);
+      assert.strictEqual(parsed.ok, true, parsed.error || '');
+      const ops = [];
+      parsed.pages[0].ops.forEach((o) => { if (o.type === 'text') ops.push(o); });
+      const tableHeader = ops.find((o) => o.text === 'Désignations');
+      assert(tableHeader, 'En-tête de tableau du modèle 1 absent');
+      const tableTop = H - tableHeader.matrix[5];
+      const companyOps = ops.filter((o) => Math.abs(o.matrix[4] - LEFT) < 0.1 && (H - o.matrix[5]) < tableTop);
+      const clientOps = ops.filter((o) => Math.abs(o.matrix[4] - 365) < 0.1 && (H - o.matrix[5]) < tableTop);
+      return { exp, ops, tableHeader, tableTop, companyOps, clientOps };
+    }
+    function lineWidth(op) {
+      const style = op.font === 'F2' ? 'bold' : op.font === 'F3' ? 'italic' : op.font === 'F4' ? 'bolditalic' : 'regular';
+      return C.pdfWidth(op.text, op.size, style);
+    }
+    function checkBounds(companyOps, label) {
+      companyOps.forEach((op) => {
+        assert(op.matrix[4] >= LEFT - 0.1, `${label} : texte hors marge gauche (${op.text})`);
+        assert(op.matrix[4] + lineWidth(op) <= RIGHT + 0.6,
+          `${label} : débordement à droite (${(op.matrix[4] + lineWidth(op)).toFixed(1)} pt) : ${op.text}`);
+      });
+    }
+
+    const baseCompany = { name: 'TM DIGITAL CI', slogan: 'Imprimerie & Solution IT', phone: '+225 07 98 01 20 97', address: "Bouaké, Quartier Commerce", email: 'contact@tm-digital.ci' };
+    const descriptions = {
+      normale: 'Imprimerie et signalétique grand format.',
+      longue: 'Conception et impression grand format de bâches publicitaires, pose sur façade, habillage de vitrines, signalétique événementielle et accompagnement des commerces et institutions pour tous leurs projets de communication visuelle.',
+      tresLongue: ('Conception, impression et pose de bâches publicitaires grand format pour événements, commerces, institutions et associations. ').repeat(20),
+      vide: '',
+      motInsecable: 'P'.repeat(900)
+    };
+
+    for (const [key, desc] of Object.entries(descriptions)) {
+      const st = C.defaultState();
+      st.settings.company = Object.assign({}, baseCompany, { description: desc });
+      st.lines = makeSampleLines(2, false);
+      const { companyOps, clientOps, tableTop } = analyse(st);
+      assert(companyOps.length > 0, `${key} : bloc entreprise vide`);
+      checkBounds(companyOps, key);
+      // Aucune superposition entre les lignes du bloc entreprise
+      const tops = companyOps.map((o) => H - o.matrix[5]).sort((a, b) => a - b);
+      for (let i = 1; i < tops.length; i++) {
+        assert(tops[i] - tops[i - 1] >= 12, `${key} : lignes d'entreprise trop proches (${tops[i - 1]} / ${tops[i]})`);
+      }
+      // Le bloc client ne chevauche jamais l'entreprise
+      if (clientOps.length) {
+        const maxCompanyTop = Math.max(...tops);
+        const maxCompanyRight = Math.max(...companyOps.map((o) => o.matrix[4] + lineWidth(o)));
+        if (maxCompanyRight > 351 || companyOps.length > 2) {
+          const minClientTop = Math.min(...clientOps.map((o) => H - o.matrix[5]));
+          assert(minClientTop > maxCompanyTop, `${key} : le bloc client chevauche l'entreprise`);
+        }
+      }
+      // Le tableau commence sous tous les blocs
+      const maxTop = Math.max(...companyOps.map((o) => H - o.matrix[5]),
+        ...(clientOps.length ? clientOps.map((o) => H - o.matrix[5]) : [0]));
+      assert(tableTop > maxTop, `${key} : le tableau chevauche l'en-tête`);
+      // Les données complètes restent dans l'état, indépendamment de l'affichage
+      const norm = C.normalizeState(JSON.parse(JSON.stringify(st)));
+      assert.strictEqual(norm.settings.company.description, normSp(desc), `${key} : description modifiée en mémoire`);
+      if (desc) {
+        assert(companyOps.some((o) => o.text.includes('E-mail : contact@tm-digital.ci')) || companyOps.some((o) => o.text.startsWith('E-mail')), `${key} : e-mail absent`);
+        assert(companyOps.some((o) => o.text.startsWith('Tel :')), `${key} : téléphone absent`);
+      }
+      if (key === 'tresLongue' || key === 'motInsecable') {
+        assert(companyOps.some((o) => /[…\u0085]$/.test(o.text)), `${key} : troncature avec points de suspension attendue`);
+      } else if (key === 'longue' || key === 'normale') {
+        assert(!companyOps.some((o) => /[…\u0085]$/.test(o.text)), `${key} : aucune troncature attendue`);
+        assert(companyOps.some((o) => normSp(o.text).includes(desc.slice(0, 30))), `${key} : description non affichée`);
+      }
+      if (key === 'vide') {
+        assert(!companyOps.some((o) => o.text.includes('undefined') || o.text.includes('null')), 'description vide : valeur technique affichée');
+      }
+    }
+
+    // Nom d'entreprise et e-mail exceptionnellement longs
+    const st2 = C.defaultState();
+    st2.settings.company = Object.assign({}, baseCompany, {
+      name: 'Entreprise de conception et de fabrication de bâches publicitaires et de chapiteaux ' + 'X'.repeat(60),
+      email: 'adresse.email.exceptionnellement.longue.pour.tester.les.debordements@exemple-entreprise-communication-visuelle.ci'
+    });
+    st2.lines = makeSampleLines(1, false);
+    const longRes = analyse(st2);
+    assert(longRes.companyOps.length > 0, 'nom/e-mail longs : bloc entreprise vide');
+    checkBounds(longRes.companyOps, 'nom-et-email-longs');
+    assert(longRes.companyOps.some((o) => /[…\u0085]$/.test(o.text)), 'nom ou e-mail long : troncature attendue');
+    assert(longRes.tableTop > Math.max(...longRes.companyOps.map((o) => H - o.matrix[5])), 'nom/e-mail longs : tableau chevauché');
+  });
+
   await test('modèle 2 : présentation de référence et montants identiques au modèle 1', async () => {
     const st = C.defaultState();
-    st.settings.company = { name: 'TM Digital CI', slogan: 'Imprimerie & Solution IT', phone: '+225 07 98 01 20 97', address: 'Bouake, N\'GUATTA KRO' };
+    st.settings.company = {
+      name: 'TM Digital CI', slogan: 'Imprimerie & Solution IT',
+      description: 'Signalétique et impression grand format',
+      phone: '+225 07 98 01 20 97', address: 'Bouake, N\'GUATTA KRO', email: 'contact@tm-digital.ci'
+    };
     st.quote.client = 'M. WILLY';
     st.quote.clientStatus = 'Particulier';
     st.lines = makeSampleLines(2, true);
@@ -579,6 +677,233 @@ async function run() {
     assert(Math.abs(totalsBox.x - 340) < 0.1, 'Encadré des montants mal positionné');
     const sep = ops.find((o) => o.type === 'line' && Math.abs(o.y1 - (H - 130)) < 0.2);
     assert(sep, 'Filet supérieur du modèle 2 absent');
+
+    // Informations de l'entreprise : description et e-mail en plus des champs historiques
+    assert(texts.includes('Imprimerie & Solution IT'), 'Slogan société absent');
+    assert(texts.includes('Signalétique et impression grand format'), 'Description société absente');
+    assert(texts.includes('E-mail : contact@tm-digital.ci'), 'E-mail société absent');
+    assert(texts.includes('Tel: +225 07 98 01 20 97'), 'Téléphone société absent');
+    assert(texts.includes('Adresse: Bouake, N\'GUATTA KRO'), 'Adresse société absente');
+    // Signature numérique présente (libellé seul sans tampon configuré)
+    assert(texts.includes('Signature Numérique'), 'Signature numérique absente du modèle 2');
+    const sigOp = ops.find((o) => o.type === 'text' && o.text === 'Signature Numérique');
+    assert.strictEqual(sigOp.font, 'F8', 'Signature du modèle 2 : Helvetica gras italique attendue');
+    assert(ops.some((o) => o.type === 'line' && String(o.color).startsWith('0.22')), 'Signature du modèle 2 non soulignée');
+    assert(!ops.some((o) => o.type === 'image'), 'Aucune image de signature ne doit être inventée sans tampon');
+    // Prix unitaire des lignes Maquette et Frais de pose (régression : ne doit pas être 0)
+    const maqOp = ops.find((o) => o.type === 'text' && o.text.startsWith('Maquette'));
+    const poseOp = ops.find((o) => o.type === 'text' && o.text.startsWith('Frais de pose'));
+    const rowTexts = (base) => ops.filter((o) => o.type === 'text' && Math.abs(o.matrix[5] - base) < 0.01).map((o) => normSp2(o.text));
+    const maqRow = rowTexts(maqOp.matrix[5]);
+    assert(maqRow.filter((t) => t === '4 500 FCFA').length === 2, 'Maquette : PU et montant doivent valoir 4 500 FCFA (' + maqRow.join(' | ') + ')');
+    const poseRow = rowTexts(poseOp.matrix[5]);
+    assert(poseRow.includes('5 000 FCFA') && poseRow.includes('9 500 FCFA'), 'Frais de pose : PU 5 000 et montant net 9 500 FCFA attendus (' + poseRow.join(' | ') + ')');
+  });
+
+  await test('numéro du client : distinct du nom, persistant, compatible avec les anciens devis', async () => {
+    const st = C.defaultState();
+    st.quote.client = 'M. WILLY';
+    st.quote.clientNumber = '+225 (07) 98-01 / 20 97';
+    const norm = C.normalizeState(JSON.parse(JSON.stringify(st)));
+    assert.strictEqual(norm.quote.client, 'M. WILLY');
+    assert.strictEqual(norm.quote.clientNumber, '+225 (07) 98-01 / 20 97', 'Numéro conservé tel quel (texte libre)');
+    assert.strictEqual(typeof norm.quote.clientNumber, 'string', 'Le numéro ne doit jamais devenir un nombre');
+    assert.strictEqual(C.normalizeClientNumber('  0707396921 '), '0707396921');
+    assert.strictEqual(C.normalizeClientNumber('  +225\t07\n98 '), '+225 07 98');
+    assert.strictEqual(C.normalizeClientNumber(undefined), '');
+    assert.strictEqual(C.normalizeClientNumber(null), '');
+
+    st.lines = makeSampleLines(1, false);
+    const exp = C.buildExport(st, { client: st.quote.client, clientStatus: 'Entreprise', template: '2' });
+    assert.strictEqual(exp.doc.clientNumber, '+225 (07) 98-01 / 20 97');
+    const ops = [];
+    C.parsePdfBytes(exp.bytes).pages.forEach((p) => p.ops.forEach((o) => { if (o.type === 'text') ops.push(o); }));
+    const texts = ops.map((o) => o.text);
+    assert(texts.includes('M. WILLY'), 'Nom du client absent');
+    assert(texts.includes('Numéro : +225 (07) 98-01 / 20 97'), 'Numéro du client absent du modèle 2');
+    // Nom et numéro restent deux informations distinctes
+    assert(!texts.some((t) => t.includes('M. WILLY +225')), 'Le numéro ne doit pas être concaténé au nom');
+
+    // Devis sans numéro : aucune valeur fictive, aucune erreur
+    delete st.quote.clientNumber;
+    const expNo = C.buildExport(st, { client: st.quote.client, clientStatus: 'Entreprise', template: '2' });
+    assert.strictEqual(expNo.doc.clientNumber, '');
+    const textsNo = [];
+    C.parsePdfBytes(expNo.bytes).pages.forEach((p) => p.ops.forEach((o) => { if (o.type === 'text') textsNo.push(o.text); }));
+    assert(!textsNo.some((t) => t.startsWith('Numéro')), 'Aucune ligne Numéro ne doit apparaître sans numéro');
+    assert(textsNo.includes('M. WILLY'), 'Le nom du client reste affiché sans numéro');
+    assert(!textsNo.some((t) => /undefined|null|NaN/.test(t)), 'Aucune valeur fictive ne doit apparaître');
+
+    // Le modèle 1 continue de fonctionner avec ou sans numéro
+    const exp1 = C.buildExport(st, { client: st.quote.client, clientStatus: 'Entreprise', template: '1' });
+    assert.strictEqual(exp1.doc.clientNumber, '');
+    assert(exp1.bytes.length > 1000);
+    st.quote.clientNumber = '+225 07 98 01 20 97';
+    const exp1b = C.buildExport(st, { client: st.quote.client, clientStatus: 'Entreprise', template: '1' });
+    assert.strictEqual(exp1b.doc.total, exp.doc.total, 'Le numéro ne change aucun calcul');
+
+    // Archivage, restauration, anciennes données sans champ clientNumber
+    const arch = C.archiveQuote(st, '2026-12-18T10:00:00', {});
+    assert.strictEqual(arch.clientNumber, '+225 07 98 01 20 97');
+    const normArch = C.normalizeArchivedQuote(JSON.parse(JSON.stringify(arch)));
+    assert.strictEqual(normArch.clientNumber, '+225 07 98 01 20 97', 'Numéro conservé dans l\'archive');
+    const oldRaw = JSON.parse(JSON.stringify(arch));
+    delete oldRaw.clientNumber;
+    const oldArch = C.normalizeArchivedQuote(oldRaw);
+    assert.strictEqual(oldArch.clientNumber, '', 'Ancien devis sans numéro : chaîne vide, pas d\'erreur');
+    const oldDoc = C.docFromArchive(oldArch, null, null, { template: '2' });
+    assert.strictEqual(oldDoc.clientNumber, '');
+    assert(C.buildPdf(oldDoc).length > 1000);
+
+    // L'empreinte PDF tient compte du numéro (l'aperçu doit s'actualiser)
+    const colors = C.effectivePdfColors(st.settings, '2');
+    const fpWith = C.pdfDataFingerprint(C.currentQuoteLike(st), '2', colors);
+    st.quote.clientNumber = '';
+    const fpWithout = C.pdfDataFingerprint(C.currentQuoteLike(st), '2', colors);
+    assert.notStrictEqual(fpWith, fpWithout, 'L\'empreinte doit changer avec le numéro du client');
+  });
+
+  await test('modèle 2 : entreprise complète, informations absentes ou très longues, sans débordement', async () => {
+    const H = 841.89;
+    const longDesc = 'Conception et impression grand format de bâches publicitaires, pose sur façade, '
+      + 'habillage de vitrines, signalétique événementielle et accompagnement des commerces, '
+      + 'institutions et associations pour tous leurs projets de communication visuelle.';
+    const st = C.defaultState();
+    st.settings.company = {
+      name: 'TM DIGITAL CI', slogan: 'Imprimerie & Solution IT', description: longDesc,
+      phone: '+225 07 98 01 20 97', address: "Bouaké, Quartier Commerce\nCôte d'Ivoire",
+      email: 'contact.very.long.address@tm-digital-ci.example'
+    };
+    st.quote.client = 'Client'; st.lines = makeSampleLines(1, false);
+    const exp = C.buildExport(st, { client: 'Client', clientStatus: 'Entreprise', template: '2' });
+    const parsed = C.parsePdfBytes(exp.bytes);
+    assert.strictEqual(parsed.ok, true, parsed.error || '');
+    const ops = [];
+    parsed.pages.forEach((p) => p.ops.forEach((o) => { if (o.type === 'text') ops.push(o); }));
+    const texts = ops.map((o) => o.text);
+    assert(texts.includes('TM DIGITAL CI'), 'Nom entreprise absent');
+    assert(texts.includes('Imprimerie & Solution IT'), 'Slogan entreprise absent');
+    assert(texts.includes('E-mail : contact.very.long.address@tm-digital-ci.example'), 'E-mail entreprise absent');
+    assert(texts.includes('Tel: +225 07 98 01 20 97'), 'Téléphone entreprise absent');
+    assert(texts.includes('Adresse: Bouaké, Quartier Commerce'), 'Adresse entreprise absente');
+    // Description longue : deux lignes maximum, seconde tronquée proprement par une ellipsis
+    const descOps = ops.filter((o) => o.font === 'F5' && o.size === 8.5 && Math.abs(o.matrix[4] - 40) < 0.01);
+    assert.strictEqual(descOps.length, 2, 'Description très longue : deux lignes attendues (tronquée proprement)');
+    assert(descOps[0].text.startsWith('Conception et impression grand format'), 'Première ligne de description incorrecte');
+    assert(/[…\u0085]$/.test(descOps[1].text), 'La seconde ligne tronquée doit finir par une ellipsis');
+    assert(texts.join(' ').includes('Description / Termes') === false, 'La description société ne doit pas être confondue avec la description du devis');
+
+    // Aucun texte hors page ni hors des marges (40..555 pt)
+    ops.forEach((op) => {
+      const bold = op.font === 'F6' || op.font === 'F8';
+      const w = C.pdfWidth(op.text, op.size, bold ? 'bold' : 'regular', 'helvetica');
+      assert(op.matrix[4] >= 39.5, `Texte hors marge gauche : ${op.text}`);
+      assert(op.matrix[4] + w <= 555.6, `Texte débordant à droite (${(op.matrix[4] + w).toFixed(1)} pt) : ${op.text}`);
+      assert(op.matrix[5] > 20 && op.matrix[5] < H - 10, `Texte hors page : ${op.text}`);
+    });
+    // Bloc entreprise entièrement au-dessus du filet de séparation (y=130)
+    const companyBlock = ops.filter((o) => Math.abs(o.matrix[4] - 40) < 0.01 && (H - o.matrix[5]) < 130);
+    assert(companyBlock.length >= 5, 'Bloc entreprise incomplet');
+    companyBlock.forEach((op) => {
+      const baselineTop = H - op.matrix[5];
+      assert(baselineTop <= 125.6, `Ligne entreprise trop basse (${baselineTop.toFixed(1)} pt) : ${op.text}`);
+    });
+
+    // Informations facultatives absentes : rendu propre, aucune invention
+    const st2 = C.defaultState();
+    st2.settings.company = { name: 'Solo SARL' };
+    st2.quote.client = ''; st2.quote.clientNumber = '';
+    st2.lines = makeSampleLines(1, false);
+    const exp2 = C.buildExport(st2, { template: '2' });
+    const texts2 = [];
+    C.parsePdfBytes(exp2.bytes).pages.forEach((p) => p.ops.forEach((o) => { if (o.type === 'text') texts2.push(o.text); }));
+    assert(texts2.includes('Solo SARL'), 'Nom entreprise seul absent');
+    ['Tel:', 'Adresse:', 'E-mail', 'Numéro', 'Statut'].forEach((prefix) => {
+      assert(!texts2.some((t) => t.startsWith(prefix)), `Information absente inventée : ${prefix}`);
+    });
+    assert(!texts2.some((t) => /undefined|null|NaN/.test(t)), 'Valeurs techniques indésirables dans le PDF');
+    // Entreprise entièrement vide : le document reste généré sans erreur
+    const st3 = C.defaultState();
+    st3.settings.company = {}; st3.lines = makeSampleLines(1, false);
+    const exp3 = C.buildExport(st3, { template: '2' });
+    assert(C.parsePdfBytes(exp3.bytes).ok, 'Le modèle 2 doit rester générable sans informations d\'entreprise');
+  });
+
+  await test('modèle 2 : signature numérique (tampon existant) sans chevauchement', async () => {
+    const H = 841.89;
+    const st = C.defaultState();
+    st.settings.company = { name: 'TM DIGITAL CI' };
+    st.settings.pdfTemplate = '2';
+    st.quote.client = 'Client';
+    st.lines = makeSampleLines(1, false);
+
+    // Sans tampon configuré : libellé seul, aucune image inventée
+    const exp0 = C.buildExport(st, { client: 'Client', clientStatus: 'Entreprise', template: '2' });
+    const p0 = C.parsePdfBytes(exp0.bytes);
+    assert.strictEqual(p0.ok, true);
+    const ops0 = [];
+    p0.pages.forEach((pg) => pg.ops.forEach((o) => { if (o.type === 'text') ops0.push(o); }));
+    const sig0 = ops0.find((o) => o.text === 'Signature Numérique');
+    assert(sig0, 'Libellé « Signature Numérique » absent du modèle 2');
+    assert(!p0.pages.some((pg) => pg.ops.some((o) => o.type === 'image')), 'Aucune image de signature sans tampon');
+
+    // Avec le tampon officiel existant (même mécanisme que le modèle 1)
+    st.settings.stamp = { dataUrl: makeMinimalJpegDataUrl(200, 100), w: 200, h: 100 };
+    const exp = C.buildExport(st, { client: 'Client', clientStatus: 'Entreprise', template: '2' });
+    const parsed = C.parsePdfBytes(exp.bytes);
+    assert.strictEqual(parsed.ok, true);
+    const ops = [];
+    parsed.pages.forEach((pg) => pg.ops.forEach((o) => { if (o.type === 'text') ops.push(o); }));
+    const sig = ops.find((o) => o.text === 'Signature Numérique');
+    assert(sig, 'Signature absente');
+    assert.strictEqual(sig.font, 'F8', 'Signature en Helvetica gras italique');
+    assert(parsed.pages[0].ops.some((o) => o.type === 'line' && String(o.color).startsWith('0.22')), 'Signature non soulignée');
+    const img = parsed.pages[0].ops.find((o) => o.type === 'image');
+    assert(img, 'Tampon de signature absent du PDF');
+    assert(img.w > 0 && img.h > 0 && img.x >= 40 && img.x + img.w <= 555.5, 'Tampon hors marges');
+    // Le tampon est au-dessus du libellé, lui-même au-dessus du pied de page
+    const stampTopFromTop = H - (img.y + img.h);
+    const sigTopFromTop = H - sig.matrix[5];
+    assert(stampTopFromTop + img.h <= sigTopFromTop - 10, 'Le tampon ne doit pas chevaucher le libellé de signature');
+    const footer = ops.find((o) => o.text.startsWith('Merci pour votre confiance'));
+    assert(footer, 'Pied de page absent');
+    const footerTopFromTop = H - footer.matrix[5];
+    assert(sigTopFromTop <= footerTopFromTop - 10, 'La signature ne doit pas chevaucher le pied de page');
+    assert(sigTopFromTop > 600, 'La signature doit rester dans la zone basse réservée');
+    // Aucune ligne du tableau n'atteint la zone de signature
+    const tableOps = ops.filter((o) => o.font === 'F5' && o.size === 8.5 && Math.abs(o.matrix[4] - 50) < 0.01);
+    assert(tableOps.length >= 1, 'Lignes du tableau absentes');
+    tableOps.forEach((o) => {
+      assert(H - o.matrix[5] < stampTopFromTop, 'Une ligne du tableau empiète sur la signature');
+    });
+
+    // Document long avec tampon : signature et tampon une seule fois, sur la dernière page
+    const stLong = C.defaultState();
+    stLong.settings.company = { name: 'TM DIGITAL CI' };
+    stLong.settings.stamp = st.settings.stamp;
+    stLong.quote.client = 'Client';
+    stLong.lines = makeSampleLines(25, true);
+    const expL = C.buildExport(stLong, { client: 'Client', clientStatus: 'Entreprise', template: '2' });
+    const pL = C.parsePdfBytes(expL.bytes);
+    assert.strictEqual(pL.ok, true);
+    assert(pL.pages.length > 1, 'Un devis de 25 lignes doit être paginé');
+    let sigCount = 0, imgCount = 0;
+    const lastIdx = pL.pages.length - 1;
+    const lastImg = pL.pages[lastIdx].ops.find((o) => o.type === 'image');
+    assert(lastImg, 'Tampon absent de la dernière page');
+    const lastStampTop = H - (lastImg.y + lastImg.h);
+    pL.pages.forEach((pg, idx) => {
+      pg.ops.forEach((o) => {
+        if (o.type === 'text' && o.text === 'Signature Numérique') { sigCount++; assert.strictEqual(idx, lastIdx, 'Signature uniquement sur la dernière page'); }
+        if (o.type === 'image') { imgCount++; assert.strictEqual(idx, lastIdx, 'Tampon uniquement sur la dernière page'); }
+        if (o.type === 'text' && o.font === 'F5' && o.size === 8.5 && Math.abs(o.matrix[4] - 50) < 0.01) {
+          assert(H - o.matrix[5] < 620, 'Une ligne du tableau empiète sur la zone de signature : ' + o.text);
+        }
+      });
+    });
+    assert.strictEqual(sigCount, 1, 'Une seule signature numérique dans le document');
+    assert.strictEqual(imgCount, 1, 'Un seul tampon de signature dans le document');
+    assert(lastStampTop > 620, 'Le tampon doit rester sous la zone du tableau');
   });
 
   await test('choix du modèle PDF : défaut modèle 1, persistance et valeurs invalides', async () => {

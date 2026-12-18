@@ -2,7 +2,7 @@
 
 Application Windows de bureau (Tauri v2 + Rust + interface HTML autonome) pour le calcul de surfaces/tarifs de bâches, l'archivage de devis, les rapports mensuels et l'export PDF **100 % hors ligne**.
 
-Version actuelle : **2.2.3** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
+Version actuelle : **2.2.4** (cible `x86_64-pc-windows-msvc`, installateur Windows NSIS, mise à jour signée via GitHub Releases).
 
 ## 1. Principes de fonctionnement et protection des données
 
@@ -38,7 +38,7 @@ tauri-v2/
     bache-storage-adapter.test.js   Tests Node de l'adaptateur (17 tests)
     bache-updater.js                Prototype du coordinateur de mise à jour Tauri Updater v2
     bache-updater.test.js           Tests Node du mécanisme de mise à jour (simulations)
-    bache-quote-pdf.test.js         Tests Node métier, dimensions, modèles PDF, couleurs, parseur (13 tests)
+    bache-quote-pdf.test.js         Tests Node métier, dimensions, modèles PDF, couleurs, parseur (17 tests)
     check-publish-safety.js         Vérification locale avant publication GitHub
   src/
     index.html                      Interface HTML/CSS/JS autonome avec adaptateur Tauri et dialogue de mise à jour
@@ -47,6 +47,7 @@ tauri-v2/
     vendor/pdfjs/                   PDF.js (Apache-2.0) + polices standard, embarqués pour le visualiseur hors ligne
   src-tauri/
     Cargo.toml / Cargo.lock         Dépendances Rust (tauri 2.13.1, tauri-plugin-dialog 2.9.0, tauri-plugin-updater 2.14.1, serde 1.0.230)
+    build.rs                        Build Tauri + `rerun-if-changed=../src` (assets frontend à jour)
     tauri.conf.json                 Configuration fenêtre, CSP stricte, bundle NSIS, updater Minisign
     tauri.updater.example.json      Modèle documentaire de référence pour Tauri Updater v2
     capabilities/default.json       Permissions minimales de la fenêtre main
@@ -59,7 +60,7 @@ tauri-v2/
       updater.rs                    Commandes `updater_check` / `updater_install` (HTTPS + Minisign)
 ```
 
-## 3 bis. Fonctionnalités V2.2.3
+## 3 bis. Fonctionnalités et corrections V2.2.4
 
 - **Saisie naturelle des dimensions** : la valeur saisie correspond directement
   à l'unité choisie (2 = 2 m, 1,5 = 1,5 m, 0,9 = 0,9 m ; 25 = 25 cm, 250 = 250 cm).
@@ -67,6 +68,18 @@ tauri-v2/
   centralisée dans `dimensionToMeters` ; les anciennes lignes saisies avec la
   règle des centièmes restent correctes (`lm`/`wm` font foi et l'entrée
   affichée est reconstruite en mètres).
+- **Numéro du client** : champ distinct « NUMÉRO » à côté du « NOM CLIENT »
+  dans la vue Bâches & devis. Texte libre (indicatifs, espaces, parenthèses,
+  tirets conservés, jamais converti en nombre), conservé avec le devis et
+  son archive ; affiché dans le Modèle 2 sous le nom du client
+  (« Numéro : … »). Absent des anciens devis : aucune ligne, aucune valeur
+  fictive, aucune erreur. Le Modèle 1 n'est pas modifié.
+- **Modèle 1 — en-tête entreprise robuste** : nom, slogan, description, téléphone,
+  adresse et e-mail sont mesurés avec les métriques PDF, repliés dans la largeur
+  disponible (mots longs césurés), limités à un nombre raisonnable de lignes avec
+  troncature propre par points de suspension. Le bloc client passe sous
+  l'entreprise si celle-ci est large ou haute, sans chevauchement, et les
+  données complètes restent stockées dans l'application.
 - **Deux modèles PDF** : **Modèle 1 — Classique** (présentation actuelle) et
   **Modèle 2 — Référence**, reproduction fidèle du document fourni
   `Modèle 2 PDF.pdf` : en-tête société navy `#1e3a8a` (#0284c7), référence et
@@ -74,12 +87,24 @@ tauri-v2/
   SOLDE A PAYER, tableau `Désignations | Qte | PU | Montant` à bandeau navy,
   filets `#cbd5e1`, pied « Merci pour votre confiance », police Helvetica
   (métriques identiques à la référence), coordonnées et tailles mesurées dans
-  le fichier source. Les données variables (société, client, lignes, montants)
+  le fichier source. L'en-tête société du Modèle 2 présente le nom, le slogan,
+  la description (retour à la ligne sur deux lignes maximum, troncature
+  propre par ellipsis au-delà), le téléphone, la première ligne d'adresse et
+  l'e-mail, dans un bloc borné qui ne déborde jamais sur la colonne
+  DEVIS / N° / Date. Les données variables (société, client, lignes, montants)
   proviennent du modèle de document commun ; les champs absents de
-  l'application (description du devis, adresse/téléphone du client) ne sont
-  pas inventés : le bloc Description n'apparaît que si le devis en porte une.
-  Choix persistant dans **Paramètres > Exportation > Modèle PDF** (modèle 1 par
-  défaut) ; les deux modèles partagent les mêmes calculs.
+  l'application (description libre du devis, adresse/téléphone du client) ne
+  sont pas inventés : le bloc Description n'apparaît que si le devis en porte
+  une. Choix persistant dans **Paramètres > Exportation > Modèle PDF**
+  (modèle 1 par défaut) ; les deux modèles partagent les mêmes calculs.
+- **Signature numérique du Modèle 2** : même mécanisme que le Modèle 1 —
+  libellé « Signature Numérique » en Helvetica gras italique souligné, en bas
+  à droite de la dernière page, et image du **tampon officiel** configuré
+  dans les paramètres (facultatif) au-dessus du libellé. Aucune signature
+  n'est inventée ; sans tampon, seul le libellé apparaît. La zone de
+  signature est réservée : le tableau s'arrête au-dessus et le pied de page
+  reste dégagé. Il s'agit d'une signature visuelle (image), non d'une
+  signature cryptographique certifiée.
 - **Couleurs PDF personnalisables** : **couleur principale** (textes et accents
   colorés) et **couleur des fonds** (en-têtes, bandeaux, totaux). Chaque modèle
   possède sa palette par défaut (modèle 1 : `#0070c0` ; modèle 2 : `#1e3a8a`)

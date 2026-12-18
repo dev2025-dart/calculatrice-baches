@@ -279,8 +279,7 @@ pub struct PdfReadResult {
 /// Encodage base64 minimal (RFC 4648), sans dépendance externe : les octets du
 /// PDF traversent le pont Tauri sans transformation binaire JSON.
 fn base64_encode(data: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -429,10 +428,8 @@ mod tests {
         assert!(validate_existing_pdf_path("").is_err());
         assert!(validate_existing_pdf_path("relative.pdf").is_err());
 
-        let base = std::env::temp_dir().join(format!(
-            "bachecalc_pdf_open_test_{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("bachecalc_pdf_open_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
 
